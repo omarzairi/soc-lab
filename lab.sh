@@ -8,27 +8,44 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/host/store.sh
 source "$REPO_ROOT/scripts/host/store.sh"
+# shellcheck source=scripts/host/lab-core.sh
+source "$REPO_ROOT/scripts/host/lab-core.sh"
 
 usage() {
   cat <<'EOF'
 Utilisation : lab <commande> [options]
 
-Magasin d'artefacts (images Vagrant, paquets Splunk) :
+Préparation :
+  init                   vérifie l'hôte, crée la clé SSH du laboratoire
   store fetch            télécharge les artefacts manquants et les vérifie
   store verify           vérifie la présence et l'intégrité de chaque artefact
   store export <dossier> copie le magasin vers un dossier (clé USB, partage)
   store import <dossier> importe un magasin copié depuis un autre PC
 
-Option commune : --artifacts <fichier.tsv>  (par défaut config/artifacts.tsv)
+Machines virtuelles :
+  up [--profile lite|standard|full] [--only vm1,vm2]
+  halt | status | destroy
+  ssh <vm>               shell sur une VM (tant que le NAT est actif)
+  snapshot <nom> | restore <nom>
+
+Ansible (exécuté sur le contrôleur) :
+  run <playbook> [options ansible-playbook]
+  run --adhoc <motif> <commande>
+  test                   lint + tests unitaires sur le contrôleur
+
+Options : --artifacts <fichier.tsv>  (par défaut config/artifacts.tsv)
 EOF
 }
 
-# Extrait « --artifacts <chemin> » des arguments, s'il est présent.
+# Analyse des options communes ; le reste est positionnel.
 ARTIFACTS="$REPO_ROOT/config/artifacts.tsv"
+SIZE_PROFILE=""; ONLY=""
 args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --artifacts) ARTIFACTS="$2"; shift 2 ;;
+    --profile) SIZE_PROFILE="$2"; shift 2 ;;
+    --only) ONLY="$2"; shift 2 ;;
     *) args+=("$1"); shift ;;
   esac
 done
@@ -36,6 +53,7 @@ set -- "${args[@]+"${args[@]}"}"
 
 command="${1:-}"; shift || true
 case "$command" in
+  init) lab_init "$REPO_ROOT" && echo "Laboratoire initialisé. Étape suivante : lab store fetch, puis lab up." ;;
   store)
     store="$(lab_store_root)"
     case "${1:-}" in
@@ -48,6 +66,15 @@ case "$command" in
       import) [[ -n "${2:-}" ]] || { usage; exit 2; }; lab_store_import "$2" "$store" "$ARTIFACTS" ;;
       *) usage; exit 2 ;;
     esac ;;
+  up) lab_up "$REPO_ROOT" "$SIZE_PROFILE" "$ONLY" "$ARTIFACTS" ;;
+  halt) lab_vagrant "$REPO_ROOT" halt ;;
+  status) lab_vagrant "$REPO_ROOT" status ;;
+  destroy) lab_vagrant "$REPO_ROOT" destroy --force ;;
+  ssh) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" ssh "$@" ;;
+  snapshot) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" snapshot save "$1" ;;
+  restore) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" snapshot restore "$1" --no-provision ;;
+  run) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_remote "$REPO_ROOT" "$@" ;;
+  test) lab_remote "$REPO_ROOT" --test ;;
   "") usage ;;
   *) usage; exit 2 ;;
 esac
