@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-27
 - **Source spec:** `Cahier_des_charges_Projet_SOC_3INFO.pdf` (ENICarthage, 3 INFO, Cybersecurity module, 2026/2027), called "the cahier" below.
-- **Status:** draft, awaiting team approval
+- **Status:** approved by the team on 2026-11-27 (remaining decisions delegated to the designer, see §17)
 
 ---
 
@@ -97,17 +97,17 @@ Promiscuous sniffing of unicast traffic between two other VMs on a VMware **Wind
 
 ### 5.2 Machines
 
-`full` profile = teammate's PC. `lite` profile = 16 GB dev laptop, which runs only the subset being worked on (e.g. `lab up --only controller,target,sensor,kali`). Sizes are defaults in `config/lab.yml`. RAM figures for MISP, IRIS, and Splunk in a lab have no official source (vendor figures are production sizing). They are first estimates and get **measured during the spikes**, then adjusted in `lab.yml`.
+`full` profile = teammate's PC. `lite` profile = 16 GB dev laptop. It runs either the subset being worked on (e.g. `lab up --only controller,target,sensor,kali`) or the whole baseline at reduced sizes (target ~10 GB of VMs in total, Docker Desktop stopped) so the graded demo can run on the laptop. Sizes are defaults in `config/lab.yml`. RAM figures for MISP, IRIS, and Splunk in a lab have no official source (vendor figures are production sizing). They are first estimates and get **measured during the spikes**, then adjusted in `lab.yml`.
 
 | VM | Role | monitored | socmgmt | admin | full (vCPU/RAM) | lite RAM |
 |---|---|---|---|---|---|---|
-| `kali` | Attacker (cahier) | .10 | — | .210 | 2 / 3 GB | 2 GB |
-| `target` | Ubuntu server: Apache + DVWA, OpenSSH, Wazuh agent, auditd (cahier) | .20 | .20 | .120 | 2 / 2 GB | 1.5 GB |
-| `sensor` | Suricata + Zeek + Splunk UF (cahier) | capture, no IP | .11 | .111 | 4 / 4 GB | 2.5 GB |
-| `wazuh` | Wazuh manager + Splunk UF (cahier) | — | .10 | .110 | 2 / 2 GB | 1.5 GB |
-| `splunk` | Splunk Enterprise indexer + search head (cahier) | — | .30 | .130 | 4 / 6 GB | 4 GB |
-| `grafana` | Grafana OSS (cahier) | — | .40 | .140 | 1 / 1 GB | 0.75 GB |
-| `controller` | Ansible, lab NTP server, purple-team runner, lab CA | — | .5 | .5 | 1 / 1 GB | 1 GB |
+| `kali` | Attacker (cahier) | .10 | — | .210 | 2 / 3 GB | 1.5 GB |
+| `target` | Ubuntu server: Apache + DVWA, OpenSSH, Wazuh agent, auditd (cahier) | .20 | .20 | .120 | 2 / 2 GB | 1 GB |
+| `sensor` | Suricata + Zeek + Splunk UF (cahier) | capture, no IP | .11 | .111 | 4 / 4 GB | 2 GB |
+| `wazuh` | Wazuh manager + Splunk UF (cahier) | — | .10 | .110 | 2 / 2 GB | 1 GB |
+| `splunk` | Splunk Enterprise indexer + search head (cahier) | — | .30 | .130 | 4 / 6 GB | 3 GB |
+| `grafana` | Grafana OSS (cahier) | — | .40 | .140 | 1 / 1 GB | 0.5 GB |
+| `controller` | Ansible, lab NTP server, purple-team runner, lab CA | — | .5 | .5 | 1 / 1 GB | 0.75 GB |
 | `decoy` | Cowrie honeypot + UF + Wazuh agent (Lot 9) | .30 | .21 | .121 | 1 / 1.5 GB | 1 GB |
 | `soar` | DFIR-IRIS + `soc-responder` (Lot 7) | — | .50 | .150 | 2 / 4 GB | 3 GB |
 | `misp` | MISP threat-intel platform (Lot 9), memory-tuned (InnoDB buffer and PHP limit reduced from the 2 GB defaults) | — | .60 | .160 | 2 / 5 GB | 4 GB |
@@ -448,16 +448,20 @@ Verify plays use Ansible `assert`/`uri`/`wait_for`/`command` (no extra framework
 - Own Splunk TA instead of third-party add-ons (explainability).
 - Custom `soc-responder` instead of Shuffle/n8n; DFIR-IRIS instead of TheHive (lighter, fully open source).
 - Lab PKI with TLS everywhere it is supported.
-- Code, comments, and repo docs in English; report language is the team's choice.
+- **Comments and docs in French** (team decision): every comment in configs, rules, playbooks, templates, and scripts, plus `docs/` and the README. Identifiers (variables, role names, file names) stay in English, following common practice.
 
-## 17. Open questions for the team
-1. **Dates:** start of the 3-week period, the three weekly checkpoints, and the defense. These drive sequencing, whether the box download is urgent, and Splunk licence coverage.
-2. **Demo machine:** where are the checkpoints and the defense held, and which PC runs the live demo? If the 16 GB laptop has to be carried in, the live demo must fit `lite`, and the extensions are shown on video or in a reduced setup.
-3. **Test PC specs:** RAM, free disk, host OS, hypervisor and version (VMware 26H1+ needs a workaround), Hyper-V on or off. On 32 GB, IRIS and MISP should share one VM from the start.
-4. **Comment/doc language:** English or French. Configs with comments are a graded deliverable (L2) and changing language later means rewriting them all.
-5. **GitHub:** may a **private** repository be created under your account for CI (Lot 8)? Without it, CI runs locally on the controller instead.
-6. **Artifact download:** OK to download the ~10 GB of base boxes + Splunk packages to D: right after approval? (Must happen before 2026-12-31.)
-7. Splunk licence: trial by default; signing up for the free Developer licence (6 months) is recommended but optional.
+## 17. Team answers and delegated decisions (2026-11-27)
+
+| Topic | Resolution |
+|---|---|
+| Comment/doc language | **French** (team). |
+| Disk placement | **Everything large on D:** (team): artifact store `D:\lab-store`, `VAGRANT_HOME=D:\vagrant.d`, VM files under the repo on D:, installers and caches on D:. `lab init` sets these and refuses C: defaults for them. |
+| Artifact download | **Approved** (team). Done immediately (deadline 2026-12-31). |
+| Dates | Unknown → assume the 3 weeks start now. Graded core (M0–M6) first; cut line as in §13. |
+| Demo machine | Unknown → support both. The `lite` profile is sized so the **whole baseline** (7 VMs) fits on the 16 GB laptop (~10 GB of VMs, Docker Desktop stopped), so the graded demo can run on it. Extensions are demonstrated on the test PC (`full`) or in the backup video. |
+| Test PC | Unknown → `full` profile assumes ≥ 48 GB. A `standard` profile for 32 GB hosts runs the baseline + one extension VM at a time. Revisit when specs are known. |
+| GitHub | Designer's call (delegated): a **private** repository under the logged-in account, used for CI (Lot 8). The cahier PDF is kept in the repo (private). |
+| Splunk licence | Trial by default; the Developer licence remains recommended (optional sign-up by the team). |
 
 ## Appendix A: Verified facts (2026-11-27)
 
