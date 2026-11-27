@@ -1,0 +1,15 @@
+# Configuration d'ansible-lint.
+# Profil « production » : le plus exigeant (noms complets des modules,
+# idempotence, permissions explicites…), cohérent avec un projet de sécurité.
+profile: production
+
+exclude_paths:
+  - .superpowers/
+  - .vagrant/
+  - .lab/
+  - docs/
+  - tests/fixtures/
+
+# Les collections sont installées par le contrôleur et la CI
+# (ansible/requirements.yml), pas par ansible-lint lui-même.
+offline: true

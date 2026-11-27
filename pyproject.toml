@@ -1,0 +1,21 @@
+# Outillage Python du laboratoire (bibliothèque labconfig, inventaire Ansible,
+# outils de génération). Les dépendances exactes sont épinglées dans
+# scripts/controller/requirements.txt.
+[project]
+name = "soc-lab-tools"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".superpowers", ".vagrant", ".lab"]
+
+[tool.ruff.lint]
+# E/F : erreurs de base ; I : ordre des imports ; B : bugs probables ;
+# UP : syntaxe Python moderne ; SIM : simplifications.
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tools"]

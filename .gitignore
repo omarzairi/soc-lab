@@ -1,0 +1,26 @@
+# État local du laboratoire : clé SSH, mot de passe du coffre Ansible,
+# profil et fournisseur choisis. Contient des secrets : ne jamais versionner.
+.lab/
+
+# État Vagrant et fichiers des machines virtuelles (plusieurs Go).
+.vagrant/
+
+# Rapports générés par le laboratoire (registre des tests, preuves d'isolement…).
+reports/
+
+# Espace de travail de l'outillage de développement.
+.superpowers/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Ansible
+*.retry
+
+# Artefacts volumineux : ils vivent dans le magasin d'artefacts (D:\lab-store).
+*.box
+*.deb
