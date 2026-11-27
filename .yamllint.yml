@@ -1,0 +1,26 @@
+# Règles de style YAML (vérifiées par scripts/ci/check.sh et en CI).
+extends: default
+
+ignore: |
+  .vagrant/
+  .lab/
+
+rules:
+  # Lignes longues tolérées (URLs, sommes de contrôle) mais signalées.
+  line-length:
+    max: 120
+    level: warning
+  # Ansible n'accepte que true/false comme booléens.
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  # Exigé par ansible-lint (profil production).
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  document-start: disable
