@@ -69,7 +69,7 @@ The team asked for "the most portable, grab-and-plug-in version" of A. Refinemen
 - A host CLI (`lab.ps1` on Windows, `lab.sh` on Linux) wraps the workflow and checks prerequisites first, with actionable error messages.
 - **Hybrid install policy:** cahier components (Suricata, Zeek, Wazuh, Splunk, Grafana, Apache/DVWA) are installed **natively** with real config files the teacher can inspect. Extension tools that officially ship as containers (DFIR-IRIS, MISP, Cowrie, our response service) run in **Docker Compose inside their VM**.
 - **Self-hosted, pinned artifact store.** HashiCorp's public box registry (HCP Vagrant) **stops operating on 2026-12-31** (Appendix A). A lab that pulls `bento/ubuntu-24.04` or `kalilinux/rolling` from it would stop building on a fresh PC before or during the defense period. The Splunk Enterprise package is also 1.58 GB and should be downloaded only once. Therefore:
-  - `config/versions.yml` pins every large artifact: each box (name, version, provider, SHA-256) and the Splunk/UF `.deb` packages (version, build hash, SHA-256);
+  - `config/artifacts.tsv` pins every large artifact: each box (name, version, provider, SHA-256) and the Splunk/UF `.deb` packages (version, build hash, SHA-512). It is a tab-separated file so the host scripts can read it without Python;
   - `lab store fetch` downloads them once into a local **artifact store** (default `D:\lab-store`, overridable with `$LAB_STORE`) and verifies checksums;
   - the Vagrantfile points each VM at a local box catalog (`metadata.json` with `file://` URLs) via `box_url`, so builds never contact HCP;
   - the store is mounted read-only on the controller, which distributes the Splunk packages to VMs over `admin`;
@@ -251,7 +251,7 @@ After first boot, the host CLI talks to the controller over the `admin` network 
 ```
 
 ### 6.6 Engineering practices
-- **Pinned versions with checksums** for every download (`config/versions.yml`), pinned Ansible collections, pinned Python dependencies, pinned container image tags (digests where practical).
+- **Pinned versions with checksums** for every download (`config/artifacts.tsv`), software versions in `config/versions.yml`, pinned Ansible collections, pinned Python dependencies, pinned container image tags (digests where practical).
 - `.gitattributes` forces **LF** for everything executed inside Linux VMs (shell, YAML, Python, Zeek, rules) and CRLF only for `.ps1`. CRLF in a shell script silently breaks provisioning from a Windows checkout.
 - Linting: `yamllint`, `ansible-lint`, `ruff`, `shellcheck`, PSScriptAnalyzer.
 - Small conventional commits per unit of work (`feat(suricata): …`), feature branches merged to `main`.
