@@ -1,0 +1,31 @@
+# =============================================================================
+# config/artifacts.tsv : artefacts volumineux ÉPINGLÉS (séparateur : tabulation)
+# =============================================================================
+# Seule liste des fichiers téléchargés pour construire le laboratoire.
+# Lue sans Python par lab.ps1 (PowerShell), lab.sh (Bash) et le Vagrantfile.
+# Colonnes :
+#   key       identifiant de l'artefact
+#   kind      box (image Vagrant) | package (paquet .deb)
+#   name      nom local de l'image (catalogue du magasin) ou du paquet
+#   version   version épinglée
+#   provider  hyperviseur visé par l'image (- pour un paquet)
+#   relpath   chemin dans le magasin (D:\lab-store par défaut)
+#   algo      sha256 | sha512
+#   checksum  somme de contrôle attendue
+#   url       source d'origine
+# Sommes de contrôle :
+#   - Kali : sommes officielles publiées par Kali sur HCP Vagrant ;
+#   - Splunk : fichiers .sha512 officiels de download.splunk.com ;
+#   - Ubuntu (Bento) : Bento ne publie AUCUNE somme ; elles ont été calculées
+#     au premier téléchargement le 2026-11-27 (« TOFU », confiance au premier
+#     usage) puis figées ici. Toute modification ultérieure du fichier sera
+#     donc détectée.
+# Les URL vagrantcloud.com cesseront de fonctionner le 2026-12-31 (fermeture de
+# HCP Vagrant) : le magasin se transmet alors par « lab store export/import ».
+# =============================================================================
+key	kind	name	version	provider	relpath	algo	checksum	url
+ubuntu-vmware	box	lab/ubuntu-24.04	202510.26.0	vmware_desktop	boxes/bento-ubuntu-24.04/202510.26.0/vmware_desktop-amd64.box	sha256	361544a94ed5ce2e184e4942afbafb12d1e6ac8fa2f9f4d55f8d5c4a12d6f09c	https://vagrantcloud.com/bento/boxes/ubuntu-24.04/versions/202510.26.0/providers/vmware_desktop/amd64/vagrant.box
+kali-vmware	box	lab/kali-rolling	2026.2.0	vmware_desktop	boxes/kalilinux-rolling/2026.2.0/vmware_desktop-amd64.box	sha256	ee631b9fd3216558dbe2255b94e785e13ba07f8461f72f872067e16e9e6d2613	https://vagrantcloud.com/kalilinux/boxes/rolling/versions/2026.2.0/providers/vmware_desktop/amd64/vagrant.box
+kali-virtualbox	box	lab/kali-rolling	2026.2.0	virtualbox	boxes/kalilinux-rolling/2026.2.0/virtualbox-amd64.box	sha256	503366b477184fcfcbb3888f7e887d267d3b588dd697053ba99a3e9527370626	https://vagrantcloud.com/kalilinux/boxes/rolling/versions/2026.2.0/providers/virtualbox/amd64/vagrant.box
+splunk-enterprise	package	splunk	10.6.2.5	-	packages/splunk/splunk-10.6.2.5-b07ce3b48d58-linux-amd64.deb	sha512	d51b1e37424f6fa792be950e6bc30c86709610f71268a788e6e685e30a9b6f6062f97afe100a87c8e2b24fe3552e1f9d86204ad6472c6f507217ab855913aa78	https://download.splunk.com/products/splunk/releases/10.6.2.5/linux/splunk-10.6.2.5-b07ce3b48d58-linux-amd64.deb
+splunk-forwarder	package	splunkforwarder	10.6.2.5	-	packages/splunk/splunkforwarder-10.6.2.5-b07ce3b48d58-linux-amd64.deb	sha512	da5ca731a3a3443a95e5ccfdbbcebba35e00c2e2633877178b00f80467506b81f525d425c79192160fbea3658fad0e70043aede66f70ef9aa4fe8ea557489310	https://download.splunk.com/products/universalforwarder/releases/10.6.2.5/linux/splunkforwarder-10.6.2.5-b07ce3b48d58-linux-amd64.deb

@@ -1,0 +1,28 @@
+# =============================================================================
+# config/versions.yml : versions logicielles ÉPINGLÉES
+# =============================================================================
+# Chaque composant est figé sur une version précise, vérifiée le 2026-11-27
+# (voir l'annexe A de la conception). Épingler évite qu'une mise à jour
+# silencieuse casse le laboratoire (exemple réel : Wazuh 5.0, en préversion,
+# supprime l'API de réponse active dont dépend le lot 7).
+# Les fichiers volumineux téléchargés (images Vagrant, paquets Splunk) sont
+# listés à part, avec leurs sommes de contrôle, dans config/artifacts.tsv.
+# =============================================================================
+
+software:
+  # Wazuh : branche 4.x uniquement (la 5.0 change ports, chemins et API).
+  wazuh: "4.14.11"
+  # Suricata : PPA officiel OISF figé sur la branche 8.0.
+  suricata_ppa: "ppa:oisf/suricata-8.0"
+  # Zeek : paquet « zeek-8.0 » (LTS précédente, mature) et non « zeek-lts »,
+  # qui a basculé sans prévenir vers la 9.0 sortie le 2026-10-26.
+  zeek_package: "zeek-8.0"
+  grafana: "13.3.2"
+  # Source de données Grafana « Infinity » (signée par Grafana Labs), utilisée
+  # pour interroger l'API REST de Splunk sans licence Grafana Enterprise.
+  infinity: "4.1.8"
+  # DFIR-IRIS : la v3 (bêta) supprime les routes d'API utilisées ici.
+  iris: "v2.4.29"
+  cowrie: "3.1.8"
+  # ansible-core 2.22 exige Python 3.13 ; Ubuntu 24.04 fournit Python 3.12.
+  ansible_core: ">=2.21,<2.22"
