@@ -170,20 +170,65 @@ function Invoke-LabVagrant {
     try { & vagrant @Arguments | Out-Host; return $LASTEXITCODE } finally { Pop-Location }
 }
 
+function Get-LabVmBox {
+    <#
+    Associe chaque VM de config\lab.yml à son image (ubuntu, kali).
+    Lecture ligne à ligne, sans bibliothèque YAML (absente de PowerShell 5.1) :
+    lab.yml garde donc le format « une clé par ligne » dans la section vms.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$LabYmlPath)
+    $map = @{}
+    $inVms = $false; $current = $null
+    foreach ($line in Get-Content -LiteralPath $LabYmlPath -Encoding UTF8) {
+        if ($line -match '^vms:\s*$') { $inVms = $true; continue }
+        if ($inVms -and $line -match '^\S') { break }               # section suivante
+        if (-not $inVms) { continue }
+        if ($line -match '^  ([A-Za-z0-9_-]+):\s*$') { $current = $Matches[1]; continue }
+        if ($current -and $line -match '^    box:\s*([A-Za-z0-9_-]+)') { $map[$current] = $Matches[1] }
+    }
+    return $map
+}
+
+function Get-LabRequiredBoxKey {
+    <#
+    Clés d'artefacts nécessaires pour démarrer les VMs demandées ($Only, ou
+    toutes) avec l'hyperviseur courant : seulement les images (pas les paquets
+    Splunk, vérifiés au provisionnement), et seulement pour cet hyperviseur.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$ArtifactsPath,
+          [string[]]$Only)
+    $boxes = Get-LabVmBox -LabYmlPath (Join-Path $RepoRoot 'config\lab.yml')
+    $names = if ($Only) { $Only } else { $boxes.Keys }
+    $types = @($names | ForEach-Object { $boxes[$_] } | Where-Object { $_ } | Sort-Object -Unique)
+    $provider = Get-LabProvider $RepoRoot
+    return @(Read-LabArtifact -Path $ArtifactsPath | Where-Object {
+        $_.kind -eq 'box' -and $_.provider -eq $provider -and ($types -contains $_.key.Split('-')[0])
+    } | ForEach-Object { $_.key })
+}
+
 function Invoke-LabUp {
     <#
-    Crée/démarre les VMs. Refuse de démarrer si le magasin d'artefacts est
-    incomplet (message clair plutôt qu'une erreur Vagrant obscure).
+    Crée/démarre les VMs. Refuse de démarrer si une image nécessaire manque
+    ou est corrompue (message clair plutôt qu'une erreur Vagrant obscure).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$RepoRoot, [string]$SizeProfile, [string[]]$Only, [string]$ArtifactsPath)
     $state = Get-LabStateDir $RepoRoot
-    Write-Host 'Vérification du magasin d''artefacts :'
-    $store = Invoke-LabStoreVerify -StoreRoot (Get-LabStoreRoot) -ArtifactsPath $ArtifactsPath
-    if (-not $store.Ok) {
+    $storeRoot = Get-LabStoreRoot
+    Write-Host 'Vérification des images nécessaires :'
+    $keys = @(Get-LabRequiredBoxKey -RepoRoot $RepoRoot -ArtifactsPath $ArtifactsPath -Only $Only)
+    $store = Invoke-LabStoreVerify -StoreRoot $storeRoot -ArtifactsPath $ArtifactsPath -Keys $keys
+    if ($keys.Count -eq 0 -or -not $store.Ok) {
         Write-Host "ERREUR : magasin d'artefacts incomplet : lancez « lab store fetch »."
         return 1
     }
+    # Catalogues réécrits à chaque fois : ils contiennent le chemin absolu du
+    # magasin, qui peut différer d'un PC à l'autre.
+    Write-LabBoxCatalog -StoreRoot $storeRoot -ArtifactsPath $ArtifactsPath
     New-Item -ItemType Directory -Force -Path $state | Out-Null
     if ($SizeProfile) { Set-Content -Path (Join-Path $state 'profile') -Value $SizeProfile -Encoding ASCII }
     # Liste des VMs actives, utilisée par Ansible (--limit) ; « all » = toutes.

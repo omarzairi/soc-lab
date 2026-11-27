@@ -49,6 +49,24 @@ assert '[[ $rc -ne 0 ]]' 'up échoue si le magasin est incomplet'
 assert "[[ \"\$out\" == *\"magasin d'artefacts incomplet\"* ]]" 'up explique pourquoi (magasin incomplet)'
 assert '[[ ! -f "$work/vagrant-calls" ]]' "up n'a pas appelé Vagrant"
 
+# (e) up --only ne vérifie que les images utiles aux VMs demandées, pour
+#     l'hyperviseur courant (ici virtualbox) : pas Kali, pas les paquets.
+partial="$work/partial"; mkdir -p "$partial/boxes"
+head -c 64 /dev/urandom > "$partial/boxes/uv.box"
+uhash=$(sha256sum "$partial/boxes/uv.box" | cut -d' ' -f1)
+{
+  printf 'key\tkind\tname\tversion\tprovider\trelpath\talgo\tchecksum\turl\n'
+  printf 'ubuntu-virtualbox\tbox\tlab/ubuntu-24.04\t1\tvirtualbox\tboxes/uv.box\tsha256\t%s\thttps://example.invalid/uv\n' "$uhash"
+  printf 'ubuntu-vmware\tbox\tlab/ubuntu-24.04\t1\tvmware_desktop\tboxes/u.box\tsha256\t00\thttps://example.invalid/u\n'
+  printf 'kali-virtualbox\tbox\tlab/kali-rolling\t1\tvirtualbox\tboxes/k.box\tsha256\t00\thttps://example.invalid/k\n'
+  printf 'splunk-enterprise\tpackage\tsplunk\t1\t-\tpackages/s.deb\tsha512\t00\thttps://example.invalid/s\n'
+} > "$partial/artifacts.tsv"
+export LAB_STORE="$partial"
+out=$(bash "$copy/lab.sh" up --only controller --artifacts "$partial/artifacts.tsv" 2>&1)
+assert "[[ \"\$out\" != *\"magasin d'artefacts incomplet\"* && -f \"$work/vagrant-calls\" ]]" 'up --only controller ignore Kali, VMware et les paquets'
+out=$(bash "$copy/lab.sh" up --only kali --artifacts "$partial/artifacts.tsv" 2>&1)
+assert "[[ \"\$out\" == *\"magasin d'artefacts incomplet\"* ]]" "up --only kali exige l'image Kali"
+
 rm -rf "$work"
 if [[ $failures -gt 0 ]]; then echo "$failures test(s) en échec"; exit 1; fi
 echo 'Tous les tests passent'

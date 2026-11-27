@@ -65,10 +65,13 @@ function Invoke-LabStoreVerify {
     Ok n'est vrai que si TOUS les artefacts sont présents et intacts.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$StoreRoot, [Parameter(Mandatory)][string]$ArtifactsPath)
+    param([Parameter(Mandatory)][string]$StoreRoot, [Parameter(Mandatory)][string]$ArtifactsPath,
+          # Facultatif : ne vérifier que ces artefacts (ex. les images utiles à « up --only »).
+          [string[]]$Keys)
     $bad = New-Object System.Collections.Generic.List[string]
     $missing = New-Object System.Collections.Generic.List[string]
     foreach ($artifact in Read-LabArtifact -Path $ArtifactsPath) {
+        if ($PSBoundParameters.ContainsKey('Keys') -and ($Keys -notcontains $artifact.key)) { continue }
         $path = Get-LabArtifactPath -StoreRoot $StoreRoot -Artifact $artifact
         $status = Get-LabArtifactStatus -Path $path -Algorithm $artifact.algo -Expected $artifact.checksum
         switch ($status) {

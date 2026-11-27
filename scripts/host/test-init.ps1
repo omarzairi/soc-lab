@@ -59,6 +59,34 @@ Assert-That ($output -match "magasin d'artefacts incomplet") 'up explique pourqu
 Assert-That (-not (Test-Path (Join-Path $copy '.vagrant'))) 'up n''a pas appelé Vagrant'
 Remove-Item Env:\LAB_STORE
 
+# (f) « up --only » ne vérifie QUE les images utiles aux VMs demandées, pour
+#     l'hyperviseur courant : une image Kali encore en téléchargement ne doit
+#     pas empêcher de démarrer le contrôleur (Ubuntu).
+$fakeStore = 'D:\lab-store\tmp\partial-store'
+$ubuntuBox = Join-Path $fakeStore 'boxes\u.box'
+New-Item -ItemType Directory -Force (Split-Path $ubuntuBox) | Out-Null
+[IO.File]::WriteAllBytes($ubuntuBox, [byte[]](1..64))
+$ubuntuHash = (Get-FileHash $ubuntuBox -Algorithm SHA256).Hash.ToLower()
+$partialTsv = Join-Path $fakeStore 'artifacts.tsv'
+[IO.File]::WriteAllLines($partialTsv, @(
+    "key`tkind`tname`tversion`tprovider`trelpath`talgo`tchecksum`turl",
+    "ubuntu-vmware`tbox`tlab/ubuntu-24.04`t1`tvmware_desktop`tboxes/u.box`tsha256`t$ubuntuHash`thttps://example.invalid/u",
+    "kali-vmware`tbox`tlab/kali-rolling`t1`tvmware_desktop`tboxes/k.box`tsha256`t00`thttps://example.invalid/k",
+    "ubuntu-virtualbox`tbox`tlab/ubuntu-24.04`t1`tvirtualbox`tboxes/uv.box`tsha256`t00`thttps://example.invalid/uv",
+    "splunk-enterprise`tpackage`tsplunk`t1`t-`tpackages/s.deb`tsha512`t00`thttps://example.invalid/s"
+))
+$env:LAB_STORE = $fakeStore
+# La garde franchie, « up » appelle Vagrant, qui échoue ici (la copie n'a pas
+# de Vagrantfile) en écrivant sur stderr : sous PowerShell 5.1, c'est fatal
+# avec ErrorActionPreference=Stop. On tolère donc stderr pour ces deux appels.
+$ErrorActionPreference = 'Continue'
+$output = (& $lab up --only controller --artifacts $partialTsv 2>&1 | Out-String)
+Assert-That ($output -notmatch "magasin d'artefacts incomplet") 'up --only controller ignore Kali, VirtualBox et les paquets'
+$output = (& $lab up --only kali --artifacts $partialTsv 2>&1 | Out-String)
+Assert-That ($output -match "magasin d'artefacts incomplet") 'up --only kali exige l''image Kali'
+$ErrorActionPreference = 'Stop'
+Remove-Item Env:\LAB_STORE
+
 Remove-Item $copy -Recurse -Force
 Remove-Item 'D:\lab-store\tmp' -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:failures -gt 0) { Write-Output "$script:failures test(s) en échec"; exit 1 }

@@ -24,10 +24,12 @@ lab_artifact_status() {
   if [[ "${actual,,}" == "${expected,,}" ]]; then echo ok; else echo bad; fi
 }
 
-# Vérifie tous les artefacts. Code de retour 0 seulement si tout est intact.
+# Vérifie les artefacts (tous, ou seulement les clés listées en 3e argument,
+# séparées par des virgules). Code de retour 0 seulement si tout est intact.
 lab_store_verify() {
-  local store="$1" tsv="$2" rc=0 key kind name version provider relpath algo checksum url status
+  local store="$1" tsv="$2" keys="${3:-}" rc=0 key kind name version provider relpath algo checksum url status
   while IFS=$'\t' read -r key kind name version provider relpath algo checksum url; do
+    [[ -z "$keys" || ",$keys," == *",$key,"* ]] || continue
     status=$(lab_artifact_status "$store/$relpath" "$algo" "$checksum")
     case "$status" in
       ok) printf '  OK        %s\n' "$key" ;;

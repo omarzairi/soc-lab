@@ -64,14 +64,43 @@ lab_vagrant() {
   (cd "$repo" && vagrant "$@")
 }
 
-# Crée/démarre les VMs ; refuse si le magasin d'artefacts est incomplet.
+# Associe chaque VM de config/lab.yml à son image (« kali ubuntu »…), une
+# paire par ligne. Lecture sans bibliothèque YAML : lab.yml garde donc le
+# format « une clé par ligne » dans la section vms.
+lab_vm_boxes() {
+  awk '
+    /^vms:[[:space:]]*$/ { in_vms = 1; next }
+    in_vms && /^[^[:space:]#]/ { exit }
+    in_vms && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { vm = $1; sub(":", "", vm); next }
+    in_vms && vm != "" && /^    box:/ { print vm, $2 }
+  ' "$1"
+}
+
+# Clés des images nécessaires aux VMs demandées (liste séparée par des
+# virgules ; vide = toutes), pour l'hyperviseur courant uniquement.
+lab_required_box_keys() {
+  local repo="$1" artifacts="$2" only="$3" provider types
+  provider=$(cat "$repo/.lab/provider")
+  types=$(lab_vm_boxes "$repo/config/lab.yml" |
+          awk -v only=",$only," 'only == ",," || index(only, "," $1 ",") { print $2 }' | sort -u | paste -sd,)
+  lab_read_artifacts "$artifacts" |
+    awk -F'\t' -v p="$provider" -v t=",$types," '
+      $2 == "box" && $5 == p { split($1, k, "-"); if (index(t, "," k[1] ",")) print $1 }' | paste -sd,
+}
+
+# Crée/démarre les VMs ; refuse si une image nécessaire manque ou est corrompue.
 lab_up() {
-  local repo="$1" size_profile="$2" only="$3" artifacts="$4"
-  echo "Vérification du magasin d'artefacts :"
-  if ! lab_store_verify "$(lab_store_root)" "$artifacts"; then
+  local repo="$1" size_profile="$2" only="$3" artifacts="$4" keys store
+  [[ -f "$repo/.lab/provider" ]] || { echo "Laboratoire non initialisé : lancez « lab init »."; return 1; }
+  store="$(lab_store_root)"
+  echo "Vérification des images nécessaires :"
+  keys=$(lab_required_box_keys "$repo" "$artifacts" "$only")
+  if [[ -z "$keys" ]] || ! lab_store_verify "$store" "$artifacts" "$keys"; then
     echo "ERREUR : magasin d'artefacts incomplet : lancez « lab store fetch »."
     return 1
   fi
+  # Catalogues réécrits : ils contiennent le chemin absolu du magasin.
+  lab_write_catalogs "$store" "$artifacts" > /dev/null
   mkdir -p "$repo/.lab"
   [[ -n "$size_profile" ]] && echo "$size_profile" > "$repo/.lab/profile"
   # Liste des VMs actives pour Ansible (--limit) ; « all » = toutes.

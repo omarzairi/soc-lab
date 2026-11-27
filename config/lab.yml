@@ -97,6 +97,9 @@ profiles:
 #   groups : groupes Ansible (servent aussi aux règles de flux ci-dessous)
 #   nics   : adresse IP par réseau ; « capture » = carte d'écoute sans IP
 # Le contrôleur est toujours créé en DERNIER (il configure les autres).
+# FORMAT À CONSERVER : « nom: » sur sa propre ligne puis « box: » sur la
+# ligne suivante (une clé par ligne) : lab.ps1 et lab.sh lisent cette section
+# sans bibliothèque YAML pour savoir quelle image chaque VM utilise.
 # -----------------------------------------------------------------------------
 vms:
   kali:
