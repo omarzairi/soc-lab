@@ -85,9 +85,28 @@
   when: lookup('ansible.builtin.fileglob', lab_state_dir ~ '/splunk.lic') | length > 0
   notify: Redémarrer Splunk
 
-- name: Activer le démarrage par systemd (accepte la licence, utilisateur splunk)
-  ansible.builtin.command: >-
-    {{ splunk_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunk
-    --accept-license --answer-yes --no-prompt
-  args:
-    creates: /etc/systemd/system/Splunkd.service
+- name: Lire si le démarrage par systemd est déjà activé
+  ansible.builtin.stat:
+    path: /etc/systemd/system/Splunkd.service
+    get_checksum: false
+  register: splunk_unit
+
+# La commande tourne en root et laisse dans SPLUNK_HOME des fichiers à root
+# (journaux, état) que splunkd, lancé sous le compte splunk, ne pourrait pas
+# écrire : la documentation demande un chown -R vers ce compte.
+- name: Activer le démarrage par systemd et rendre Splunk à son compte
+  when: not splunk_unit.stat.exists
+  block:
+    - name: Activer le démarrage par systemd (accepte la licence, utilisateur splunk)
+      ansible.builtin.command: >-
+        {{ splunk_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunk
+        --accept-license --answer-yes --no-prompt
+      args:
+        creates: /etc/systemd/system/Splunkd.service
+
+    - name: Donner SPLUNK_HOME au compte splunk (fichiers créés en root)
+      ansible.builtin.file:
+        path: "{{ splunk_home }}"
+        owner: splunk
+        group: splunk
+        recurse: true
