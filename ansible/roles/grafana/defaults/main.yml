@@ -1,0 +1,7 @@
+grafana_version: "{{ lab_versions.grafana }}"
+grafana_infinity_version: "{{ lab_versions.infinity }}"
+grafana_infinity_id: yesoreyeram-infinity-datasource
+grafana_repo_url: https://apt.grafana.com
+grafana_gpg_url: https://apt.grafana.com/gpg.key
+grafana_dashboards_dir: /var/lib/grafana/dashboards/lab
+grafana_url: "https://{{ lab_nics.socmgmt }}:3000"

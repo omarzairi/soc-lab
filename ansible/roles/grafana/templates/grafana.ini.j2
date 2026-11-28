@@ -1,0 +1,33 @@
+; Géré par Ansible (rôle grafana) : seuls nos écarts aux valeurs par défaut.
+[server]
+protocol = https
+http_port = 3000
+domain = grafana.socmgmt
+cert_file = {{ lab_pki_host_fullchain }}
+cert_key = {{ lab_pki_host_key }}
+
+[security]
+; Pris en compte à la première initialisation de la base de Grafana.
+admin_user = admin
+admin_password = {{ grafana_admin_password }}
+cookie_secure = true
+disable_gravatar = true
+
+[users]
+allow_sign_up = false
+
+[auth.anonymous]
+enabled = false
+
+; Laboratoire isolé : aucune connexion vers Internet (statistiques, mises à
+; jour, actualités).
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+check_for_plugin_updates = false
+
+[news]
+news_feed_enabled = false
+
+[dashboards]
+default_home_dashboard_path = {{ grafana_dashboards_dir }}/soc-overview.json
