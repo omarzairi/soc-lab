@@ -1,0 +1,8 @@
+# Accès aux empreintes de mots de passe (d'après Atomic Red Team T1003.008).
+id: X5
+name: Lecture de /etc/shadow
+techniques: [T1003.008]
+steps:
+  - { on: target, run: "sudo cat /etc/shadow > /dev/null" }
+expected:
+  - { name: Wazuh 100108 /etc/shadow, source: wazuh, search: "index=hids_wazuh rule_id=100108", min_count: 1 }

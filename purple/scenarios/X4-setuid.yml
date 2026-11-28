@@ -1,0 +1,10 @@
+# Élévation de privilèges préparée : copie de bash avec le bit setuid.
+id: X4
+name: Bit setuid sur une copie de bash
+techniques: [T1548.001]
+steps:
+  - { on: target, run: "sudo cp /bin/bash /tmp/.lab-bash && sudo chmod u+s /tmp/.lab-bash" }
+expected:
+  - { name: Wazuh 100109 setuid, source: wazuh, search: "index=hids_wazuh rule_id=100109", min_count: 1 }
+cleanup:
+  - { on: target, run: "sudo rm -f /tmp/.lab-bash" }

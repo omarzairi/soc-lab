@@ -1,0 +1,10 @@
+# Persistance : ajout d'une clé SSH dans authorized_keys (d'après Atomic Red Team T1098.004).
+id: X1
+name: Clé SSH ajoutée (persistance)
+techniques: [T1098.004]
+steps:
+  - { on: target, run: "sudo -u webadmin sh -c 'echo \"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoLabKeyNotUsable attacker@kali\" >> /home/webadmin/.ssh/authorized_keys'" }
+expected:
+  - { name: Wazuh 100107 authorized_keys, source: wazuh, search: "index=hids_wazuh rule_id=100107", min_count: 1 }
+cleanup:
+  - { on: target, run: "sudo sed -i '/attacker@kali$/d' /home/webadmin/.ssh/authorized_keys" }

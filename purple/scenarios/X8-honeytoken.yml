@@ -1,0 +1,10 @@
+# Lot 9 : vol du faux .env exposé par le serveur web (jeton piège).
+id: X8
+name: Vol d'identifiants piégés (.env)
+techniques: [T1552.001]
+requires_lot: deception
+steps:
+  - { on: kali, run: "curl -s http://192.168.10.20/backup/.env" }
+expected:
+  - { name: Suricata 1000009 jeton sur le réseau, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000009", min_count: 1 }
+  - { name: Wazuh 100105 jeton lu, source: wazuh, search: "index=hids_wazuh rule_id=100105", min_count: 1 }

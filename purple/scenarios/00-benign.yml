@@ -1,0 +1,13 @@
+# Activité NORMALE jouée avant les attaques : toute alerte du SOC déclenchée
+# pendant ce scénario est un faux positif (cahier 6.2, registre L4).
+id: benign
+name: Activité légitime (mesure des faux positifs)
+description: Navigation sur le site, connexions d'administration légitimes.
+techniques: [T0000]
+wait_s: 90
+steps:
+  - on: kali
+    run: for i in 1 2 3 4 5; do curl -s -o /dev/null http://192.168.10.20/; curl -s -o /dev/null http://192.168.10.20/dvwa/login.php; sleep 2; done
+  - on: target
+    run: uptime && df -h / >/dev/null && sudo -n true
+expected: []
