@@ -5,6 +5,9 @@ standard un JSON décrivant l'alerte (nom, identifiant, paramètres de
 l'action dans « configuration », première ligne de résultat dans « result »).
 Le script transmet au webhook de soc-responder le corps du webhook standard
 de Splunk (contrat § 8.5), en HTTPS vérifié avec l'autorité du laboratoire.
+Le jeton est lu dans un fichier (0600, utilisateur splunk) et envoyé dans
+l'en-tête Authorization : ni dans l'URL, ni dans un paramètre de
+configuration lisible par l'API REST de Splunk.
 Bibliothèque standard uniquement : rien à installer dans le Python de Splunk.
 """
 
@@ -25,18 +28,21 @@ def build_payload(splunk_input: dict) -> dict:
 
 
 def check_url(url: str) -> str:
-    """Refuse toute adresse non chiffrée : le chemin contient un jeton secret."""
+    """Refuse toute adresse non chiffrée : l'en-tête porte un jeton secret."""
     if not url.startswith("https://"):
         raise ValueError(f"adresse du webhook non HTTPS refusée : {url!r}")
     return url
 
 
-def send(payload: dict, url: str, ca_file: str, timeout: float) -> int:
+def send(payload: dict, url: str, ca_file: str, timeout: float, token_file: str) -> int:
+    url = check_url(url)
+    with open(token_file, encoding="utf-8") as handle:
+        token = handle.read().strip()
     context = ssl.create_default_context(cafile=ca_file)
     request = urllib.request.Request(
-        check_url(url),
+        url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
         method="POST",
     )
     with urllib.request.urlopen(request, context=context, timeout=timeout) as response:
@@ -55,6 +61,7 @@ def main(argv: list[str]) -> int:
             config.get("url", ""),
             config.get("ca_file", "/etc/lab/pki/ca.crt"),
             float(config.get("timeout", 10)),
+            token_file=config.get("token_file", ""),
         )
     except Exception as exc:  # noqa: BLE001 - tout échec doit être journalisé par Splunk
         print(f"ERROR soc_responder : envoi impossible ({exc})", file=sys.stderr)

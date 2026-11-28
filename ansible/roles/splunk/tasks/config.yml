@@ -55,13 +55,24 @@
     mode: "0644"
     force: false
 
+- name: Écrire le jeton du webhook de soc-responder (lot 7 actif)
+  ansible.builtin.copy:
+    content: "{{ soar_webhook_token }}
+"
+    dest: "{{ splunk_home }}/etc/apps/soc_lab/local/soc_responder.token"
+    owner: splunk
+    group: splunk
+    mode: "0600"
+  when: lab_lots.response | default(false)
+  no_log: true
+
 - name: Relier les alertes à soc-responder (lot 7 actif)
   ansible.builtin.template:
     src: "soc_lab_local/{{ item }}.j2"
     dest: "{{ splunk_home }}/etc/apps/soc_lab/local/{{ item }}"
     owner: splunk
     group: splunk
-    mode: "0600"   # contient le jeton secret du webhook
+    mode: "0600"
   loop:
     - alert_actions.conf
     - savedsearches.conf

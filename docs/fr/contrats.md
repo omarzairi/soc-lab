@@ -217,8 +217,11 @@ Rôles et comptes de service : `lab_readonly` (recherche sur les index SOC) →
 
 Action d'alerte personnalisée `soc_responder` de l'application `soc_lab`
 (activée seulement si `lab_lots.response`), qui vérifie TLS avec l'AC du
-laboratoire. Elle envoie `POST https://soar.socmgmt:8443/hooks/<soar_webhook_token>`
-avec le corps JSON du webhook standard de Splunk :
+laboratoire. Elle envoie `POST https://soar.socmgmt:8443/hooks` avec l'en-tête
+`Authorization: Bearer <soar_webhook_token>` (jeton lu dans
+`etc/apps/soc_lab/local/soc_responder.token`, 0600 : jamais dans l'URL ni dans
+un paramètre lisible par l'API REST de Splunk) et le corps JSON du webhook
+standard de Splunk :
 
 ```json
 {"search_name": "SOC-ALR-02 Brute force SSH", "sid": "scheduler__…", "app": "soc_lab",
@@ -345,7 +348,7 @@ les assemble en `detections/splunk/apps/soc_lab/lookups/attack_mapping.csv`
 
 ## 12. soc-responder (lot 7)
 
-- Entrées : `POST /hooks/{token}` (§ 8.5, source autorisée : Splunk seul) ;
+- Entrées : `POST /hooks` avec `Authorization: Bearer <soar_webhook_token>` (§ 8.5, source autorisée : Splunk seul) ;
   administration avec `Authorization: Bearer <soar_admin_token>` :
   `GET|PUT /api/v1/mode` (`{"containment": "enabled"|"dry-run"}`),
   `POST /api/v1/release` (lève les blocages posés), `GET /healthz`.

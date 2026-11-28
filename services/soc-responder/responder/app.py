@@ -1,6 +1,6 @@
 """API HTTP de soc-responder (FastAPI).
 
-POST /hooks/{token}     webhook des alertes Splunk (jeton + adresse source)
+POST /hooks             webhook des alertes Splunk (jeton en en-tête + adresse source)
 GET  /healthz           état du service
 GET|PUT /api/v1/mode    mode de confinement (jeton d'administration)
 POST /api/v1/release    lève tous les blocages posés (fin de scénario)
@@ -62,9 +62,16 @@ def create_app(settings, splunk, wazuh, iris, misp, playbooks, clock=time.time) 
         if not _same_secret(authorization, f"Bearer {settings.admin_token}"):
             raise HTTPException(status_code=401, detail="jeton d'administration requis")
 
-    @app.post("/hooks/{token}", status_code=202)
-    def webhook(token: str, alert: Alert, request: Request, background: BackgroundTasks):
-        if not _same_secret(token, settings.webhook_token):
+    # Jeton dans l'en-tête Authorization, jamais dans l'URL (journaux d'accès,
+    # messages d'erreur).
+    @app.post("/hooks", status_code=202)
+    def webhook(
+        alert: Alert,
+        request: Request,
+        background: BackgroundTasks,
+        authorization: str | None = Header(default=None),
+    ):
+        if not _same_secret(authorization, f"Bearer {settings.webhook_token}"):
             raise HTTPException(status_code=403, detail="jeton invalide")
         if request.client is None or request.client.host not in settings.allowed_sources:
             raise HTTPException(status_code=403, detail="source non autorisée")

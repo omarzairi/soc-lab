@@ -1,5 +1,8 @@
-# Géré par Ansible (rôle splunk) : NE PAS VERSIONNER (jeton secret).
-# Adresse du webhook de soc-responder (lot 7), jeton dans le chemin.
+# Géré par Ansible (rôle splunk) : ne pas modifier à la main.
+# Webhook de soc-responder (lot 7). Le jeton n'est PAS ici (ce fichier est
+# lisible par l'API REST de Splunk) : il est lu dans token_file (0600) et
+# envoyé dans l'en-tête Authorization.
 [soc_responder]
-param.url = {{ soc_responder_url }}/hooks/{{ soar_webhook_token }}
+param.url = {{ soc_responder_url }}/hooks
 param.ca_file = {{ lab_pki_ca_cert }}
+param.token_file = {{ splunk_home }}/etc/apps/soc_lab/local/soc_responder.token
