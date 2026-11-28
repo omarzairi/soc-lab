@@ -58,7 +58,7 @@ ATT&CK.
 | ID | Niveau | Détection | ATT&CK | Logique |
 |---|---|---|---|---|
 | 100100 | 10 | Brute force SSH | T1110.001 | enfant des règles « échecs répétés » de Wazuh (5712, 5720, 5763, 40111) |
-| 100101 | 12 | Connexion réussie après brute force | T1078 | succès d'authentification + 100100 de la même IP dans les 10 min |
+| 100101 | 12 | Connexion réussie après brute force | T1078 | succès d'authentification + 100100 de la même IP dans les 30 min (S3 se joue entre S2 et S4) |
 | 100102 | 10 | Création de compte local | T1136.001 | enfant de 5902 (useradd) |
 | 100103 | 12 | Fichier PHP dans `/var/www` | T1505.003 | FIM (550/554) + extension exécutable |
 | 100104 | 10 | Injection SQL / outil dans Apache | T1190 | enfant de 31100 + motifs SQL et User-Agent d'outils |
