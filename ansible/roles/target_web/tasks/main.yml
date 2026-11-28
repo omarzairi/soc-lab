@@ -1,0 +1,121 @@
+# =============================================================================
+# Rôle target_web : le serveur cible du cahier (Apache + DVWA + OpenSSH).
+# ATTENTION : cette machine est VOLONTAIREMENT vulnérable (application web
+# trouée, compte au mot de passe faible). Elle n'existe que sur le réseau
+# surveillé, isolé, et sert uniquement aux scénarios d'attaque du cahier.
+# =============================================================================
+- name: Installer Apache, PHP et MariaDB
+  ansible.builtin.apt:
+    name: "{{ target_web_packages }}"
+    state: present
+
+- name: Réglages PHP attendus par DVWA (inclusion de fichiers distants, erreurs visibles)
+  ansible.builtin.copy:
+    content: |
+      ; Géré par Ansible (rôle target_web) : réglages VOLONTAIREMENT faibles
+      ; exigés par les modules de DVWA (inclusion de fichier distant).
+      allow_url_fopen = On
+      allow_url_include = On
+      display_errors = On
+    dest: "/etc/php/{{ target_web_php_version }}/apache2/conf.d/99-dvwa.ini"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Apache
+
+- name: Démarrer MariaDB et Apache au démarrage
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - mariadb
+    - apache2
+
+- name: Télécharger DVWA au commit épinglé
+  ansible.builtin.git:
+    repo: "{{ target_web_dvwa_repo }}"
+    dest: "{{ target_web_dvwa_dir }}"
+    # Clone complet : un clone superficiel ne retrouverait pas ce commit
+    # une fois la branche principale avancée.
+    version: "{{ target_web_dvwa_version }}"
+    force: false
+
+- name: Configurer DVWA (base dédiée, niveau de sécurité « low »)
+  ansible.builtin.template:
+    src: config.inc.php.j2
+    dest: "{{ target_web_dvwa_dir }}/config/config.inc.php"
+    owner: root
+    group: www-data
+    mode: "0640"
+  no_log: true
+
+- name: Permettre l'envoi de fichiers dans DVWA (module « File Upload »)
+  ansible.builtin.file:
+    path: "{{ target_web_dvwa_dir }}/hackable/uploads"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Créer la base et l'utilisateur de DVWA (SQL idempotent)
+  ansible.builtin.command:
+    argv:
+      - mysql
+      - -e
+      - >-
+        CREATE DATABASE IF NOT EXISTS {{ target_web_dvwa_db }};
+        CREATE USER IF NOT EXISTS '{{ target_web_dvwa_db_user }}'@'localhost'
+        IDENTIFIED BY '{{ dvwa_db_password }}';
+        GRANT ALL PRIVILEGES ON {{ target_web_dvwa_db }}.* TO '{{ target_web_dvwa_db_user }}'@'localhost';
+  register: target_web_db
+  # Instructions « IF NOT EXISTS » : rejouées sans effet si tout existe.
+  changed_when: false
+  no_log: true
+
+- name: Vérifier si les tables de DVWA existent
+  ansible.builtin.command: mysql -N -e "SHOW TABLES FROM {{ target_web_dvwa_db }} LIKE 'users'"
+  register: target_web_tables
+  changed_when: false
+
+- name: Initialiser la base de DVWA par sa page d'installation
+  when: target_web_tables.stdout | length == 0
+  block:
+    - name: Ouvrir la page d'installation (jeton anti-CSRF et session)
+      ansible.builtin.uri:
+        url: http://127.0.0.1/dvwa/setup.php
+        return_content: true
+      register: target_web_setup_page
+
+    - name: Lancer « Create / Reset Database »
+      ansible.builtin.uri:
+        url: http://127.0.0.1/dvwa/setup.php
+        method: POST
+        body_format: form-urlencoded
+        body:
+          create_db: Create / Reset Database
+          user_token: "{{ target_web_setup_page.content | regex_search(\"name='user_token' value='([0-9a-f]+)'\", '\\1') | first }}"
+        headers:
+          Cookie: "{{ target_web_setup_page.cookies_string }}"
+        status_code: [200, 302]
+      changed_when: true
+
+- name: Créer le compte VOLONTAIREMENT faible (scénarios S2 et S4)
+  ansible.builtin.user:
+    name: "{{ soc_weak_user }}"
+    comment: Administrateur web (compte de démonstration, mot de passe faible)
+    shell: /bin/bash
+    groups: [sudo]
+    append: true
+    # Sel fixe : même empreinte à chaque passage, donc pas de changement inutile.
+    password: "{{ soc_weak_password | password_hash('sha512', 'labweakacct') }}"
+    update_password: always
+  no_log: true
+
+- name: Créer le dossier SSH du compte (scénario de persistance T1098.004)
+  ansible.builtin.file:
+    path: "/home/{{ soc_weak_user }}/.ssh"
+    state: directory
+    owner: "{{ soc_weak_user }}"
+    group: "{{ soc_weak_user }}"
+    mode: "0700"

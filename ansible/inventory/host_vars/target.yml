@@ -1,0 +1,5 @@
+# Exception VOLONTAIRE et documentée (contrat § 16.4) : la cible accepte
+# l'authentification SSH par mot de passe, sans laquelle les scénarios S2
+# (brute force Hydra) et S4 (connexion avec le compte compromis) seraient
+# impossibles. Toutes les autres machines restent en clé uniquement.
+common_sshd_password_authentication: true
