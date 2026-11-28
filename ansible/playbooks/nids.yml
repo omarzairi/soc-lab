@@ -4,5 +4,5 @@
   become: true
   tags: [nids]
   roles:
-    - suricata
-    - zeek
+    - { role: suricata, tags: [suricata] }
+    - { role: zeek, tags: [zeek] }

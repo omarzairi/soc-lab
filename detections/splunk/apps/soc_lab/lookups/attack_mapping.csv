@@ -3,6 +3,18 @@ splunk,SOC-ALR-10 IOC MISP,Indicateur MISP observé,T1071,Application Layer Prot
 splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1046,Network Service Discovery,discovery
 splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1110.001,Password Guessing,credential-access
 splunk,SOC-COR-02 Score de risque,Chaîne d'attaque par score de risque,T1078,Valid Accounts,initial-access
+suricata,1000001,Scan de ports SYN,T1046,Network Service Discovery,discovery
+suricata,1000002,Injection SQL dans l'URI HTTP,T1190,Exploit Public-Facing Application,initial-access
+suricata,1000003,Injection SQL dans le corps HTTP,T1190,Exploit Public-Facing Application,initial-access
+suricata,1000004,Outil sqlmap (User-Agent),T1190,Exploit Public-Facing Application,initial-access
+suricata,1000005,Outil Nikto (User-Agent),T1595.002,Vulnerability Scanning,reconnaissance
+suricata,1000006,Outil Hydra contre HTTP (User-Agent),T1110,Brute Force,credential-access
+suricata,1000007,Brute force SSH (débit de connexions),T1110.001,Password Guessing,credential-access
+suricata,1000008,Inondation SYN (SYN forgés),T1498.001,Direct Network Flood,impact
+suricata,1000009,Jeton piège transmis sur le réseau,T1552.001,Credentials In Files,credential-access
+suricata,1000010,Shell inversé vers 4444/tcp,T1059.004,Unix Shell,execution
+suricata,1000011,Téléchargement d'un script par curl ou wget,T1105,Ingress Tool Transfer,command-and-control
+suricata,1000012,Rafale de réponses HTTP 404,T1595.003,Wordlist Scanning,reconnaissance
 wazuh,100100,Brute force SSH,T1110.001,Password Guessing,credential-access
 wazuh,100101,Connexion SSH après brute force,T1078,Valid Accounts,initial-access|persistence|privilege-escalation|defense-evasion
 wazuh,100102,Création de compte local,T1136.001,Local Account,persistence
@@ -17,3 +29,9 @@ wazuh,100110,Effacement de journaux,T1070.002,Clear Linux or Mac System Logs,def
 wazuh,100111,Shell inversé,T1059.004,Unix Shell,execution
 wazuh,100112,Téléchargement d'outil,T1105,Ingress Tool Transfer,command-and-control
 wazuh,100113,Pulvérisation de mots de passe,T1110.003,Password Spraying,credential-access
+zeek,HTTP::SQL_Injection_Attacker,Injections SQL répétées (script Zeek intégré),T1190,Exploit Public-Facing Application,initial-access
+zeek,SOCLab::HTTP_Attack_Tool,Outil d'attaque web (User-Agent),T1190,Exploit Public-Facing Application,initial-access|reconnaissance
+zeek,SOCLab::Port_Scan,Scan de ports (ports distincts par cible),T1046,Network Service Discovery,discovery
+zeek,SOCLab::SQL_Injection,Injection SQL dans une requête HTTP,T1190,Exploit Public-Facing Application,initial-access
+zeek,SOCLab::SSH_Bruteforce,Brute force SSH (sessions par source),T1110.001,Password Guessing,credential-access
+zeek,SSH::Password_Guessing,Devinette de mots de passe SSH (heuristique Zeek),T1110.001,Password Guessing,credential-access

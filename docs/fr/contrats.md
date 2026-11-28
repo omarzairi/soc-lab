@@ -243,7 +243,10 @@ avec le corps JSON du webhook standard de Splunk :
 | 1000007 | Brute force SSH (débit de nouvelles connexions) | T1110.001 |
 | 1000008 | Inondation SYN limitée (S5) | T1498.001 |
 | 1000009 | Jeton piège (`AKIALABHONEYTKN00001`) transmis sur le réseau | T1552.001 |
-| 1000010–1000019 | Réservés (ex. shell inversé, transfert d'outil) | — |
+| 1000010 | Shell inversé (cible → Kali:4444) | T1059.004 |
+| 1000011 | Téléchargement d'un script .sh par curl/wget | T1105 |
+| 1000012 | Rafale de réponses HTTP 404 (énumération web) | T1595.003 |
+| 1000013–1000019 | Réservés | — |
 
 Fichier vide `misp.rules` toujours présent dans le dossier de règles et chargé
 (alimenté par le lot 9).
