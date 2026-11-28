@@ -87,6 +87,15 @@ def test_cahier_correlation_uses_stats_not_join():
     assert "index=nids_" in body and "index=hids_wazuh" in body
 
 
+def test_risk_feed_keeps_host_only_detections():
+    # auditd, useradd, FIM : aucune adresse dans data.srcip, donc src nul.
+    # Comme SOC-ALR-06 à 08, l'alimentation du risque se rabat sur l'agent
+    # AVANT d'écarter les événements sans source.
+    search = searches()["SOC-RSK-01 Alimentation risque"].split("search = ", 1)[1]
+    fallback = search.find("src=coalesce(src, agent)")
+    assert 0 <= fallback < search.index("where isnotnull(src)")
+
+
 def test_every_contract_sourcetype_has_props():
     props = stanzas(APPS / "TA-soc-lab/default/props.conf")
     assert not [st for st in SOURCETYPES if st not in props]
