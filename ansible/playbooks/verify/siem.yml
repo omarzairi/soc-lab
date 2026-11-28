@@ -1,0 +1,106 @@
+# =============================================================================
+# Vérification du lot 4 (SIEM) : index créés, forwarders connectés, données
+# récentes des trois sources du cahier, champs normalisés présents (cahier
+# 4.3 : src, dest, signature, severity, rule id, agent), recherches en place.
+# =============================================================================
+- name: Vérification de Splunk
+  hosts: splunk
+  become: false
+  gather_facts: false
+  tags: [siem]
+  vars:
+    verify_api: "https://{{ lab_nics.socmgmt }}:8089"
+    verify_checks:
+      - name: événements Suricata récents
+        search: "| tstats count where index=nids_suricata earliest=-60m"
+      - name: événements Zeek récents
+        search: "| tstats count where index=nids_zeek earliest=-60m"
+      - name: alertes Wazuh récentes
+        search: "| tstats count where index=hids_wazuh earliest=-60m"
+      - name: champs normalisés Suricata (src, dest, signature, severity, rule_id)
+        search: "search index=nids_suricata event_type=alert earliest=-24h | where isnotnull(src) AND isnotnull(dest) AND isnotnull(signature) AND isnotnull(severity) AND isnotnull(rule_id) | stats count"
+      - name: champs normalisés Zeek (src, dest, transport)
+        search: "search index=nids_zeek sourcetype=zeek:conn earliest=-24h | where isnotnull(src) AND isnotnull(dest) AND isnotnull(transport) | stats count"
+      - name: champs normalisés Wazuh (signature, rule_id, severity, agent)
+        search: "search index=hids_wazuh earliest=-24h | where isnotnull(signature) AND isnotnull(rule_id) AND isnotnull(severity) AND isnotnull(agent) | stats count"
+  tasks:
+    - name: Lister les index
+      ansible.builtin.uri:
+        url: "{{ verify_api }}/services/data/indexes?output_mode=json&count=0"
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_indexes
+      no_log: true
+
+    - name: Exiger les index du SOC
+      ansible.builtin.assert:
+        that: (soc_indexes | map(attribute='name') | difference(verify_indexes.json.entry | map(attribute='name'))) | length == 0
+        fail_msg: "Index manquants : {{ soc_indexes | map(attribute='name') | difference(verify_indexes.json.entry | map(attribute='name')) }}"
+
+    - name: Chercher les forwarders connectés (15 dernières minutes)
+      ansible.builtin.uri:
+        url: "{{ verify_api }}/services/search/jobs"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          search: "search index=_internal sourcetype=splunkd group=tcpin_connections earliest=-15m | stats count by hostname"
+          exec_mode: oneshot
+          output_mode: json
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_forwarders
+      no_log: true
+
+    - name: Exiger chaque forwarder attendu
+      ansible.builtin.assert:
+        that: item in (verify_forwarders.json.results | map(attribute='hostname') | list)
+        fail_msg: "Le forwarder « {{ item }} » n'envoie rien à Splunk (TLS 9997 ? flux splunk-s2s ?)."
+      loop: "{{ groups['forwarders'] | default([]) }}"
+
+    - name: Lancer les contrôles de données et de champs
+      ansible.builtin.uri:
+        url: "{{ verify_api }}/services/search/jobs"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          search: "{{ item.search }}"
+          exec_mode: oneshot
+          output_mode: json
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      loop: "{{ verify_checks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: verify_data
+      no_log: true
+
+    - name: Exiger un résultat non nul pour chaque contrôle
+      ansible.builtin.assert:
+        that: (item.json.results | first | default({})).count | default(0) | int > 0
+        fail_msg: "Contrôle en échec : {{ item.item.name }}"
+      loop: "{{ verify_data.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Lister les recherches de l'application soc_lab
+      ansible.builtin.uri:
+        url: "{{ verify_api }}/servicesNS/nobody/soc_lab/saved/searches?output_mode=json&count=0"
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_searches
+      no_log: true
+
+    - name: Exiger au moins 12 recherches dont les alertes du contrat
+      ansible.builtin.assert:
+        that:
+          - verify_searches.json.entry | length >= 12
+          - "'SOC-COR-01 Scan puis brute force' in (verify_searches.json.entry | map(attribute='name'))"
+        success_msg: "{{ verify_searches.json.entry | length }} recherches enregistrées dans soc_lab."
