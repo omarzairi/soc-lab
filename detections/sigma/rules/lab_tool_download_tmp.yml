@@ -18,6 +18,13 @@ detection:
     # enregistrement (SYSCALL), les arguments viennent de l'enregistrement EXECVE.
     type: SYSCALL
     a0: [wget, curl]
-    a2|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
-  condition: selection
+  # Le chemin de sortie suit une ou deux options : « wget -O /tmp/x url » le
+  # place en a2, « wget -q -O /tmp/x url » (scénario X3) en a3. On cherche
+  # donc de a1 à a4 (une liste de cartes = OU).
+  selection_tmp:
+    - a1|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
+    - a2|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
+    - a3|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
+    - a4|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
+  condition: selection and selection_tmp
 level: medium

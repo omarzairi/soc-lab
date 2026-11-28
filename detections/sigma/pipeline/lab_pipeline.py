@@ -16,6 +16,7 @@ from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
 from sigma.processing.transformations import AddConditionTransformation, FieldMappingTransformation
 
 # Champs Sigma (journal auditd) → champs du décodeur d'audit de Wazuh.
+# Arguments d'execve : le décodeur de Wazuh 4.x extrait a0 à a7.
 AUDITD_FIELDS = {
     "type": "data.audit.type",
     "key": "data.audit.key",
@@ -25,10 +26,7 @@ AUDITD_FIELDS = {
     "name": "data.audit.file.name",
     "uid": "data.audit.uid",
     "auid": "data.audit.auid",
-    "a0": "data.audit.execve.a0",
-    "a1": "data.audit.execve.a1",
-    "a2": "data.audit.execve.a2",
-    "a3": "data.audit.execve.a3",
+    **{f"a{i}": f"data.audit.execve.a{i}" for i in range(8)},
 }
 
 
