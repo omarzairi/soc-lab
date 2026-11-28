@@ -16,6 +16,10 @@ datasources:
       # TLS vérifié avec l'autorité du laboratoire (jamais « insecure »).
       tlsAuthWithCACert: true
       timeoutInSeconds: 60
+      # Test de santé réel : sans URL, Infinity ne valide que ses réglages.
+      # Cet appel exige le jeton, l'AC et le port de l'API de Splunk.
+      customHealthCheckEnabled: true
+      customHealthCheckUrl: "{{ soc_splunk_api_url }}/services/authentication/current-context?output_mode=json"
     secureJsonData:
       bearerToken: "{{ grafana_splunk_token }}"
       tlsCACert: |
