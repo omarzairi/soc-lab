@@ -162,12 +162,28 @@ function Invoke-LabVagrant {
     <# Lance Vagrant dans le dépôt avec le profil et le fournisseur du labo. #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Arguments)
-    $profileFile = Join-Path (Get-LabStateDir $RepoRoot) 'profile'
-    $env:LAB_PROFILE = if (Test-Path $profileFile) { (Get-Content $profileFile -Raw).Trim() } else { 'lite' }
-    $env:VAGRANT_DEFAULT_PROVIDER = Get-LabProvider $RepoRoot
+    Set-LabVagrantEnvironment $RepoRoot
     Push-Location $RepoRoot
     # Out-Host : la sortie de Vagrant s'affiche sans polluer la valeur de retour.
     try { & vagrant @Arguments | Out-Host; return $LASTEXITCODE } finally { Pop-Location }
+}
+
+function Set-LabVagrantEnvironment([string]$RepoRoot) {
+    <# Profil et fournisseur du laboratoire pour les appels à Vagrant. #>
+    $profileFile = Join-Path (Get-LabStateDir $RepoRoot) 'profile'
+    $env:LAB_PROFILE = if (Test-Path $profileFile) { (Get-Content $profileFile -Raw).Trim() } else { 'lite' }
+    $env:VAGRANT_DEFAULT_PROVIDER = Get-LabProvider $RepoRoot
+}
+
+function Get-LabRunningVm([string]$RepoRoot) {
+    <# VMs réellement démarrées selon Vagrant (« vagrant status »). #>
+    Set-LabVagrantEnvironment $RepoRoot
+    Push-Location $RepoRoot
+    try { $lines = @(& vagrant status --machine-readable) } finally { Pop-Location }
+    foreach ($line in $lines) {
+        $fields = "$line" -split ','
+        if ($fields.Count -ge 4 -and $fields[2] -eq 'state' -and $fields[3] -eq 'running') { $fields[1] }
+    }
 }
 
 function Get-LabVmBox {
@@ -269,38 +285,46 @@ function Get-LabActiveVm([string]$RepoRoot) {
 function Invoke-LabAttack {
     <#
     « lab attack » : enchaînement de sécurité du cahier (§ 4.7), sans raccourci :
-      1. isolement de toutes les VMs (idempotent) ;
-      2. preuve d'isolement (échoue si une VM ne répond pas ou sort encore) ;
-      3. instantané « pre-attack » de toutes les VMs, puis marqueur daté ;
-      4. campagne sur le contrôleur (le lanceur revérifie 2 et 3 lui-même).
+      1. isolement des VMs RÉELLEMENT démarrées (et non de la dernière liste
+         « lab up --only » : une VM démarrée hors liste ne serait sinon ni
+         isolée ni vérifiée) ;
+      2. instantané « pre-attack » de ces VMs, puis marqueur daté ;
+      3. preuve d'isolement (échoue si une VM ne répond pas ou sort encore),
+         faite après l'instantané pour être fraîche au départ de la campagne ;
+      4. campagne sur le contrôleur (le lanceur revérifie la preuve avant
+         chaque scénario).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Arguments)
-    Write-Host '== 1/4 Isolement du laboratoire'
-    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('isolate.yml')) -ne 0) { return 1 }
-    Write-Host "== 2/4 Preuve d'isolement"
-    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('verify/isolation.yml')) -ne 0) {
-        Write-Host "Isolement non vérifié : aucune attaque n'est lancée."
+    # @() : sous Windows PowerShell 5.1, une seule VM serait sinon une chaîne.
+    $vms = @(Get-LabRunningVm $RepoRoot)
+    if ($vms.Count -eq 0) {
+        Write-Host "Aucune VM démarrée : aucune attaque n'est lancée."
         return 1
     }
-    Write-Host '== 3/4 Instantané préalable (pre-attack)'
-    $vms = Get-LabActiveVm $RepoRoot
-    if ($vms.Count -eq 0) {
-        if ((Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('snapshot', 'save', '--force', 'pre-attack')) -ne 0) { return 1 }
-    } else {
-        foreach ($vm in $vms) {
-            if ((Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('snapshot', 'save', '--force', $vm, 'pre-attack')) -ne 0) { return 1 }
-        }
+    $state = Get-LabStateDir $RepoRoot
+    New-Item -ItemType Directory -Force -Path $state | Out-Null
+    Set-Content -Path (Join-Path $state 'active-vms') -Value ($vms -join ',') -Encoding ASCII
+    Write-Host "== 1/4 Isolement du laboratoire ($($vms -join ', '))"
+    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('isolate.yml')) -ne 0) { return 1 }
+    Write-Host '== 2/4 Instantané préalable (pre-attack)'
+    foreach ($vm in $vms) {
+        if ((Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('snapshot', 'save', '--force', $vm, 'pre-attack')) -ne 0) { return 1 }
     }
-    $snapDir = Join-Path (Get-LabStateDir $RepoRoot) 'snapshots'
+    $snapDir = Join-Path $state 'snapshots'
     New-Item -ItemType Directory -Force -Path $snapDir | Out-Null
     $marker = [ordered]@{
         name    = 'pre-attack'
         created = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-        vms     = if ($vms.Count -eq 0) { @('all') } else { $vms }
+        vms     = $vms
     }
     # Sans BOM : le marqueur est lu par Python sur le contrôleur.
     [IO.File]::WriteAllText((Join-Path $snapDir 'pre-attack.json'), ($marker | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    Write-Host "== 3/4 Preuve d'isolement"
+    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('verify/isolation.yml')) -ne 0) {
+        Write-Host "Isolement non vérifié : aucune attaque n'est lancée."
+        return 1
+    }
     Write-Host '== 4/4 Campagne d''attaque'
     return (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments (@('--attack') + $Arguments))
 }
@@ -345,4 +369,4 @@ function Install-LabTrust {
 
 Export-ModuleMember -Function Set-LabDefaultEnvironment, Test-LabPrerequisite, Initialize-LabState,
     Invoke-LabInit, Invoke-LabVagrant, Invoke-LabUp, Invoke-LabRemote, Get-LabProvider,
-    Get-LabActiveVm, Invoke-LabAttack, Show-LabCredential, Install-LabTrust
+    Get-LabActiveVm, Get-LabRunningVm, Invoke-LabAttack, Show-LabCredential, Install-LabTrust
