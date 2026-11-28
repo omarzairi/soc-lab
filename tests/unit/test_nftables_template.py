@@ -100,3 +100,9 @@ def test_decoy_cowrie_ports_follow_the_flow_matrix():
     target_rules = [r for r in rules if target in r]
     assert target_rules and all("2223" not in r for r in target_rules)
     assert any(kali in r and "2223" in r for r in rules)
+
+
+def test_dhcp_replies_are_accepted_only_from_the_nat_subnet():
+    text = render("target")
+    dhcp = [line.strip() for line in text.splitlines() if "udp sport 67" in line]
+    assert dhcp == ['ip saddr 192.168.130.0/24 udp sport 67 udp dport 68 accept comment "DHCP"']
