@@ -14,8 +14,11 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 # Copie minimale du dépôt dans un dossier temporaire sur D: (le .lab\ créé
 # par le test ne doit pas toucher l'état réel du laboratoire).
-$copy = 'D:\lab-store\tmp\lab-init-test'
-if (Test-Path $copy) { Remove-Item $copy -Recurse -Force }
+# Tout ce que crée le test vit sous SON propre dossier : le nettoyage final
+# ne doit jamais effacer d'autres fichiers de D:\lab-store\tmp.
+$work = 'D:\lab-store\tmp\test-init'
+if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+$copy = Join-Path $work 'repo'
 New-Item -ItemType Directory -Force $copy | Out-Null
 Copy-Item (Join-Path $repo 'lab.ps1'), (Join-Path $repo 'lab.cmd') $copy
 Copy-Item (Join-Path $repo 'scripts') $copy -Recurse
@@ -51,7 +54,7 @@ Assert-That ($others.Count -eq 0) 'la clé privée est réservée à l''utilisat
 
 # (e) « up » refuse de démarrer si le magasin d'artefacts est incomplet,
 #     avec un message clair, sans appeler Vagrant.
-$env:LAB_STORE = 'D:\lab-store\tmp\empty-store'
+$env:LAB_STORE = Join-Path $work 'empty-store'
 New-Item -ItemType Directory -Force $env:LAB_STORE | Out-Null
 $output = (& $lab up --only controller 2>&1 | Out-String)
 Assert-That ($LASTEXITCODE -ne 0) 'up échoue si le magasin est incomplet'
@@ -62,7 +65,7 @@ Remove-Item Env:\LAB_STORE
 # (f) « up --only » ne vérifie QUE les images utiles aux VMs demandées, pour
 #     l'hyperviseur courant : une image Kali encore en téléchargement ne doit
 #     pas empêcher de démarrer le contrôleur (Ubuntu).
-$fakeStore = 'D:\lab-store\tmp\partial-store'
+$fakeStore = Join-Path $work 'partial-store'
 $ubuntuBox = Join-Path $fakeStore 'boxes\u.box'
 New-Item -ItemType Directory -Force (Split-Path $ubuntuBox) | Out-Null
 [IO.File]::WriteAllBytes($ubuntuBox, [byte[]](1..64))
@@ -87,8 +90,7 @@ Assert-That ($output -match "magasin d'artefacts incomplet") 'up --only kali exi
 $ErrorActionPreference = 'Stop'
 Remove-Item Env:\LAB_STORE
 
-Remove-Item $copy -Recurse -Force
-Remove-Item 'D:\lab-store\tmp' -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $work -Recurse -Force
 if ($script:failures -gt 0) { Write-Output "$script:failures test(s) en échec"; exit 1 }
 Write-Output 'Tous les tests passent'
 exit 0
