@@ -30,7 +30,7 @@ IPV4 = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
 # Pas la passerelle .1, pas de masque (/n), pas de plage (10-20).
 ALLOWED_TARGETS = {"192.168.10.10", "192.168.10.20", "192.168.10.30"}
 CIDR_OR_RANGE = re.compile(
-    r"\d{1,3}(?:\.\d{1,3}){3}/\d|\d{1,3}\.\d{1,3}\.\d{1,3}-\d|\d{1,3}\.\d{1,3}-\d"
+    r"\d{1,3}(?:\.\d{1,3}){3}/\d{1,2}(?!\d)|\d{1,3}\.\d{1,3}\.\d{1,3}-\d|\d{1,3}\.\d{1,3}-\d"
 )
 URL_HOST = re.compile(r"https?://([^/:\s'\"]+)")
 MAX_STEP_TIMEOUT = 900
