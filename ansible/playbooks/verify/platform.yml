@@ -1,0 +1,74 @@
+# =============================================================================
+# Vérification du lot 1 : machines joignables, heure synchronisée, pare-feu
+# chargé, fuseau UTC, cartes de segment dans l'état attendu.
+# =============================================================================
+- name: Vérification de la plateforme
+  hosts: all
+  become: true
+  gather_facts: false
+  tags: [platform]
+  tasks:
+    - name: Vérifier que la machine répond
+      ansible.builtin.ping:
+
+    - name: Lire le fuseau horaire
+      ansible.builtin.command: timedatectl show --property=Timezone --value
+      register: verify_tz
+      changed_when: false
+
+    - name: Exiger le fuseau UTC
+      ansible.builtin.assert:
+        that: verify_tz.stdout in ['Etc/UTC', 'UTC']
+        fail_msg: "{{ inventory_hostname }} : fuseau {{ verify_tz.stdout }} au lieu d'UTC."
+
+    - name: Lire l'état de la synchronisation de l'heure
+      ansible.builtin.command: chronyc -n tracking
+      register: verify_chrony
+      changed_when: false
+
+    - name: Extraire la référence et l'écart d'horloge
+      ansible.builtin.set_fact:
+        verify_chrony_ref: "{{ ((verify_chrony.stdout | regex_search('Reference ID\\s*:\\s*\\S+\\s*\\(([^)]*)\\)', '\\1')) or ['']) | first }}"
+        verify_chrony_offset: "{{ ((verify_chrony.stdout | regex_search('System time\\s*:\\s*([0-9.]+)', '\\1')) or ['99']) | first | float }}"
+
+    - name: Exiger un écart inférieur à 50 ms avec l'horloge du contrôleur
+      ansible.builtin.assert:
+        that:
+          - verify_chrony_offset | float < 0.05
+          - inventory_hostname == 'controller' or verify_chrony_ref == lab_ips.controller.admin
+        fail_msg: >-
+          {{ inventory_hostname }} : référence {{ verify_chrony_ref or 'aucune' }},
+          écart {{ verify_chrony_offset }} s (attendu : {{ lab_ips.controller.admin }}, < 0,05 s).
+
+    - name: Vérifier que le pare-feu du laboratoire est chargé
+      ansible.builtin.command: nft list table inet lab
+      changed_when: false
+
+    - name: Lire l'état de la carte du réseau surveillé
+      ansible.builtin.command: ip -br address show dev mon0
+      register: verify_mon0
+      changed_when: false
+      when: "'monitored' in lab_segment_macs"
+
+    - name: Exiger mon0 active avec son adresse
+      ansible.builtin.assert:
+        that:
+          - "' UP ' in (verify_mon0.stdout ~ ' ')"
+          - lab_nics.monitored in verify_mon0.stdout
+        fail_msg: "{{ inventory_hostname }} : mon0 incorrecte ({{ verify_mon0.stdout }})."
+      when: "'monitored' in lab_segment_macs"
+
+    - name: Lire l'état de la carte d'écoute
+      ansible.builtin.command: ip -d address show dev capture0
+      register: verify_capture0
+      changed_when: false
+      when: "'capture' in lab_segment_macs"
+
+    - name: Exiger capture0 active, en promiscuité et sans adresse IPv4
+      ansible.builtin.assert:
+        that:
+          - "'UP' in verify_capture0.stdout"
+          - "'promiscuity 0' not in verify_capture0.stdout"
+          - "'inet ' not in verify_capture0.stdout"
+        fail_msg: "{{ inventory_hostname }} : capture0 mal préparée (voir le rôle sensor_capture)."
+      when: "'capture' in lab_segment_macs"

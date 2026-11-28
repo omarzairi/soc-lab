@@ -1,0 +1,69 @@
+# =============================================================================
+# Vérification de la duplication du trafic (cahier, lot 1.4) : la sonde doit
+# voir le trafic ENTRE deux autres machines (Kali → cible), et pas seulement
+# celui qui lui est adressé. Méthode demandée par le cahier : tcpdump.
+#   1. capture en arrière-plan sur la sonde ;
+#   2. 5 pings de Kali vers la cible ;
+#   3. la capture doit contenir au moins 10 paquets (requêtes + réponses).
+# =============================================================================
+- name: Démarrer la capture sur la sonde
+  hosts: sensors
+  become: true
+  gather_facts: false
+  tags: [mirroring]
+  tasks:
+    - name: Lancer tcpdump sur la carte d'écoute (30 s au plus)
+      ansible.builtin.command: >-
+        timeout 30 tcpdump -ni capture0 -c 10 -w /tmp/lab-mirror.pcap
+        icmp and host {{ lab_ips.kali.monitored }} and host {{ lab_ips.target.monitored }}
+      async: 45
+      poll: 0
+      changed_when: false
+      register: verify_mirror_job
+
+- name: Produire du trafic Kali → cible
+  hosts: attackers
+  become: false
+  gather_facts: false
+  tags: [mirroring]
+  tasks:
+    - name: Laisser à tcpdump le temps de démarrer
+      ansible.builtin.wait_for:
+        timeout: 3
+      delegate_to: localhost
+
+    - name: Envoyer 5 pings vers la cible sur le réseau surveillé
+      ansible.builtin.command: ping -c 5 -i 0.5 {{ lab_ips.target.monitored }}
+      changed_when: false
+
+- name: Contrôler la capture
+  hosts: sensors
+  become: true
+  gather_facts: false
+  tags: [mirroring]
+  tasks:
+    - name: Attendre la fin de tcpdump
+      ansible.builtin.async_status:
+        jid: "{{ verify_mirror_job.ansible_job_id }}"
+      register: verify_mirror_status
+      until: verify_mirror_status.finished
+      retries: 20
+      delay: 2
+      failed_when: false   # timeout = 124 si moins de 10 paquets : on compte ci-dessous
+
+    - name: Compter les paquets ICMP capturés
+      ansible.builtin.shell: |
+        set -o pipefail
+        tcpdump -nr /tmp/lab-mirror.pcap 2>/dev/null | grep -c 'ICMP echo' || true
+      args:
+        executable: /bin/bash
+      register: verify_mirror_count
+      changed_when: false
+
+    - name: Exiger la vue du trafic Kali ↔ cible
+      ansible.builtin.assert:
+        that: verify_mirror_count.stdout | int >= 10
+        fail_msg: >-
+          La sonde ne voit pas le trafic Kali↔cible ({{ verify_mirror_count.stdout }} paquet(s) sur 10) :
+          vérifier la promiscuité de capture0 et le segment (ADR-001).
+        success_msg: "Duplication du trafic vérifiée : {{ verify_mirror_count.stdout }} paquets ICMP vus par la sonde."
