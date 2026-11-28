@@ -1,0 +1,42 @@
+# Géré par Ansible (rôle misp) : d'après misp-docker, images épinglées.
+name: misp
+services:
+  redis:
+    image: valkey/valkey:8.0
+    command: ["valkey-server", "--requirepass", "{{ misp_redis_password }}"]
+    restart: unless-stopped
+    mem_limit: 256m
+
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    env_file: .env
+    # Tampon InnoDB réduit (défaut : 2 Go) pour tenir dans la VM du lab.
+    command: ["--innodb-buffer-pool-size=512M", "--max-connections=100"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    mem_limit: 1024m
+
+  misp-modules:
+    image: {{ misp_modules_image }}
+    restart: unless-stopped
+    mem_limit: 512m
+
+  misp-core:
+    image: {{ misp_core_image }}
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [redis, db, misp-modules]
+    # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux analyst-misp,
+    # misp-export-pull, soar-misp-api).
+    ports:
+      - "{{ lab_nics.socmgmt }}:443:443"
+    volumes:
+      - {{ lab_pki_host_fullchain }}:/etc/nginx/certs/cert.pem:ro
+      - {{ lab_pki_host_key }}:/etc/nginx/certs/key.pem:ro
+      - misp_files:/var/www/MISP/app/files
+    mem_limit: 2048m
+
+volumes:
+  mysql_data:
+  misp_files:

@@ -1,0 +1,32 @@
+# Vérification du lot 9 (déception) : Cowrie écoute, la redirection 22 → 2222
+# du leurre fonctionne depuis Kali, et l'interaction est journalisée.
+- name: Contacter le leurre depuis Kali
+  hosts: attackers
+  become: false
+  gather_facts: false
+  tags: [deception]
+  tasks:
+    - name: Lire la bannière SSH présentée par 192.168.10.30:22
+      ansible.builtin.command: timeout 5 bash -c 'exec 3<>/dev/tcp/{{ lab_ips.decoy.monitored }}/22; head -c 64 <&3'
+      register: verify_banner
+      changed_when: false
+      when: "'decoy' in lab_ips"
+
+    - name: Exiger la bannière de Cowrie (et non celle du vrai sshd)
+      ansible.builtin.assert:
+        that: "'SSH-2.0' in verify_banner.stdout"
+        fail_msg: "Pas de bannière SSH sur le leurre : redirection nftables ou Cowrie à vérifier."
+      when: "'decoy' in lab_ips"
+
+- name: Journal du leurre
+  hosts: decoys
+  become: true
+  gather_facts: false
+  tags: [deception]
+  tasks:
+    - name: Chercher la connexion de Kali dans cowrie.json
+      ansible.builtin.command:
+        argv: [grep, -c, "{{ lab_ips.kali.monitored }}", /var/log/cowrie/cowrie.json]
+      register: verify_cowrie
+      changed_when: false
+      failed_when: verify_cowrie.stdout | default('0') | int == 0

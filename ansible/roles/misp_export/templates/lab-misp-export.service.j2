@@ -1,0 +1,11 @@
+# Géré par Ansible (rôle misp_export) : un appel par destination ; un échec
+# (MISP injoignable) laisse l'ancien fichier en place (écriture atomique).
+[Unit]
+Description=Export des indicateurs MISP vers les capteurs du SOC
+After=network-online.target
+
+[Service]
+Type=oneshot
+{% for job in misp_export_jobs %}
+ExecStart=/bin/sh -c '/usr/local/bin/misp_export.py {{ job.target }} --url {{ soc_misp_url }} --key-file {{ lab_etc_dir }}/misp.key --out {{ job.out }} --mode {{ job.mode }} --uid $(id -u {{ job.owner }}) --gid $(getent group {{ job.group }} | cut -d: -f3){% if job.after %} && {{ job.after }}{% endif %}'
+{% endfor %}
