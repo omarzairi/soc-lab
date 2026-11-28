@@ -1,0 +1,6 @@
+# Indicateur MISP observé : cas pour l analyste.
+name: misp_ioc
+trigger: SOC-ALR-10 IOC MISP
+steps:
+  - { type: enrich, minutes: 30 }
+  - { type: case, severity: high, tags: [cti, misp] }

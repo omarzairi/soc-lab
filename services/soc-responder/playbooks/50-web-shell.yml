@@ -1,0 +1,7 @@
+# Web shell : cas seulement, PAS de confinement automatique : un humain décide
+# (un faux positif bloquerait un administrateur légitime).
+name: web_shell
+trigger: SOC-ALR-07 Web shell
+steps:
+  - { type: enrich, minutes: 60 }
+  - { type: case, severity: critical, tags: [T1505.003, web-shell] }

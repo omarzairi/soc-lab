@@ -1,0 +1,7 @@
+# Corrélation du cahier (scan puis brute force) : cas escaladé et confinement.
+name: scan_then_bruteforce
+trigger: SOC-COR-01 Scan puis brute force
+steps:
+  - { type: enrich, minutes: 30 }
+  - { type: case, severity: critical, escalate: true, tags: [T1046, T1110.001, correlation] }
+  - { type: contain }

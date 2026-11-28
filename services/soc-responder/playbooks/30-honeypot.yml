@@ -1,0 +1,7 @@
+# Interaction avec le leurre : cas et partage de l indicateur avec MISP (lot 9).
+name: honeypot
+trigger: SOC-ALR-09 Interaction leurre
+steps:
+  - { type: enrich, minutes: 30 }
+  - { type: case, severity: high, tags: [T1021.004, deception] }
+  - { type: share }

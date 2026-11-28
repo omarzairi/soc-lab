@@ -1,0 +1,7 @@
+# Brute force SSH : contexte, cas IRIS, confinement (si mode « enabled »).
+name: ssh_bruteforce
+trigger: SOC-ALR-02 Brute force SSH
+steps:
+  - { type: enrich, minutes: 15 }
+  - { type: case, severity: high, tags: [T1110.001, brute-force] }
+  - { type: contain }
