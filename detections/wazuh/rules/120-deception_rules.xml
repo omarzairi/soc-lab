@@ -1,0 +1,42 @@
+<!--
+  Règles du leurre Cowrie (lot 9), IDs 100120 à 100122 (contrat § 9.3).
+  L'agent du leurre lit cowrie.json (log_format json) : Wazuh décode chaque
+  ligne avec son décodeur JSON. Personne n'a de raison légitime de se
+  connecter au leurre : niveaux élevés, faux positifs quasi nuls.
+-->
+<group name="local,lab,deception,">
+
+  <!-- 100120 : toute activité enregistrée par Cowrie (connexion, essai…). -->
+  <rule id="100120" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="eventid">^cowrie\.</field>
+    <description>Leurre : activité de $(src_ip) sur backup01 ($(eventid))</description>
+    <mitre>
+      <id>T1021.004</id>
+    </mitre>
+    <group>honeypot,</group>
+  </rule>
+
+  <!-- 100121 : connexion RÉUSSIE au leurre (identifiants volés utilisés). -->
+  <rule id="100121" level="12">
+    <if_sid>100120</if_sid>
+    <field name="eventid">^cowrie\.login\.success$</field>
+    <description>Leurre : connexion réussie de $(src_ip) avec le compte « $(username) »</description>
+    <mitre>
+      <id>T1021.004</id>
+    </mitre>
+    <group>honeypot,authentication_success,</group>
+  </rule>
+
+  <!-- 100122 : commande tapée sur le leurre : intention de l'attaquant. -->
+  <rule id="100122" level="12">
+    <if_sid>100120</if_sid>
+    <field name="eventid">^cowrie\.command\.input$</field>
+    <description>Leurre : commande exécutée par $(src_ip) : $(input)</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+    <group>honeypot,</group>
+  </rule>
+
+</group>

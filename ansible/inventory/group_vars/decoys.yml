@@ -1,0 +1,17 @@
+# Leurre (lot 9) : journaux de Cowrie vers Splunk et Wazuh, redirection des
+# ports 22/23 du réseau surveillé vers Cowrie (2222/2223).
+splunk_uf_monitors:
+  - { path: /var/log/cowrie/cowrie.json, index: deception, sourcetype: "cowrie:json" }
+
+wazuh_agent_localfiles_extra:
+  - { location: /var/log/cowrie/cowrie.json, log_format: json }
+
+nftables_extra_prerouting_rules:
+  - comment: "SSH de l'appât (backup01) vers Cowrie ; le vrai sshd reste sur l'administration"
+    rule: "ip daddr {{ lab_nics.monitored }} tcp dport 22 redirect to :2222"
+  - comment: "Telnet de l'appât vers Cowrie"
+    rule: "ip daddr {{ lab_nics.monitored }} tcp dport 23 redirect to :2223"
+
+nftables_extra_input_rules:
+  - comment: "Trafic redirigé vers Cowrie, depuis Kali et la cible seulement (flux honeypot, lateral-decoy)"
+    rule: "ip saddr { {{ lab_ips.kali.monitored }}, {{ lab_ips.target.monitored }} } tcp dport { 2222, 2223 } ct status dnat accept"

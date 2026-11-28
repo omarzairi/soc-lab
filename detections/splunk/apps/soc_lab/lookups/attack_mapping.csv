@@ -1,4 +1,8 @@
 source,detection_id,detection_name,technique_id,technique_name,tactic
+cowrie,cowrie.command.input,Commande sur le leurre,T1059.004,Unix Shell,execution
+cowrie,cowrie.login.failed,Échec de connexion au leurre,T1110.001,Password Guessing,credential-access
+cowrie,cowrie.login.success,Connexion réussie au leurre,T1021.004,SSH,lateral-movement
+cowrie,cowrie.session.connect,Connexion au leurre,T1021.004,SSH,lateral-movement
 splunk,SOC-ALR-10 IOC MISP,Indicateur MISP observé,T1071,Application Layer Protocol,command-and-control
 splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1046,Network Service Discovery,discovery
 splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1110.001,Password Guessing,credential-access
@@ -29,6 +33,9 @@ wazuh,100110,Effacement de journaux,T1070.002,Clear Linux or Mac System Logs,def
 wazuh,100111,Shell inversé,T1059.004,Unix Shell,execution
 wazuh,100112,Téléchargement d'outil,T1105,Ingress Tool Transfer,command-and-control
 wazuh,100113,Pulvérisation de mots de passe,T1110.003,Password Spraying,credential-access
+wazuh,100120,Activité sur le leurre,T1021.004,SSH,lateral-movement
+wazuh,100121,Connexion réussie au leurre,T1021.004,SSH,lateral-movement
+wazuh,100122,Commande sur le leurre,T1059.004,Unix Shell,execution
 zeek,HTTP::SQL_Injection_Attacker,Injections SQL répétées (script Zeek intégré),T1190,Exploit Public-Facing Application,initial-access
 zeek,SOCLab::HTTP_Attack_Tool,Outil d'attaque web (User-Agent),T1190,Exploit Public-Facing Application,initial-access|reconnaissance
 zeek,SOCLab::Port_Scan,Scan de ports (ports distincts par cible),T1046,Network Service Discovery,discovery

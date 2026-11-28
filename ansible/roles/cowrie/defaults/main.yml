@@ -1,0 +1,4 @@
+cowrie_image: "cowrie/cowrie:{{ lab_versions.cowrie }}"
+# Utilisateur du conteneur officiel (image distroless) : propriétaire du journal.
+cowrie_uid: 999
+cowrie_hostname: backup01

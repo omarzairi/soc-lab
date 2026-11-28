@@ -1,0 +1,22 @@
+# Géré par Ansible (rôle cowrie).
+name: cowrie
+services:
+  cowrie:
+    image: {{ cowrie_image }}
+    restart: unless-stopped
+    # Réseau de l'hôte : Cowrie voit la vraie adresse de l'attaquant ; il
+    # écoute sur 2222/2223, où nftables redirige les ports 22/23 du leurre.
+    network_mode: host
+    environment:
+      # Réglages Cowrie par variables COWRIE_<SECTION>_<OPTION>.
+      COWRIE_HONEYPOT_HOSTNAME: {{ cowrie_hostname }}
+      COWRIE_SSH_ENABLED: "yes"
+      COWRIE_SSH_LISTEN_ENDPOINTS: "tcp:2222:interface=0.0.0.0"
+      COWRIE_TELNET_ENABLED: "yes"
+      COWRIE_TELNET_LISTEN_ENDPOINTS: "tcp:2223:interface=0.0.0.0"
+      COWRIE_SSH_VERSION: "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"
+      COWRIE_OUTPUT_JSONLOG_ENABLED: "true"
+    volumes:
+      - /opt/cowrie/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
+      - /var/log/cowrie:/cowrie/cowrie-git/var/log/cowrie
+    mem_limit: 256m
