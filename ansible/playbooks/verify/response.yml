@@ -1,6 +1,13 @@
 # Vérification du lot 7 : IRIS et soc-responder répondent en HTTPS (certificat
-# de l'ICP), et une alerte de test traitée en dry-run laisse une trace d'audit
-# dans Splunk (index soar).
+# de l'ICP), puis une alerte synthétique envoyée au webhook depuis Splunk (la
+# seule source admise) est traitée de bout en bout : audit dans Splunk (index
+# soar), cas IRIS créé, confinement refusé.
+#
+# Alerte de test : adresses de documentation (TEST-NET-1, RFC 5737). La
+# destination 192.0.2.2 n'a aucun agent Wazuh : le confinement est refusé
+# même en mode « enabled », rien n'est jamais bloqué. Chaque passage (hors
+# doublon de moins de 5 min) laisse une alerte « SOC-ALR-02 — 192.0.2.1 »
+# dans IRIS.
 - name: Vérification de la réponse automatisée
   hosts: soar
   become: false
@@ -25,28 +32,86 @@
       ansible.builtin.debug:
         msg: "soc-responder actif, mode de confinement : {{ verify_health.json.containment }}"
 
-- name: Trace d'audit de soc-responder dans Splunk
+- name: Alerte synthétique de Splunk vers soc-responder, puis trace d'audit
   hosts: splunk
   become: false
   gather_facts: false
   tags: [response]
+  vars:
+    verify_alert:
+      search_name: SOC-ALR-02 Brute force SSH
+      src: 192.0.2.1
+      dest: 192.0.2.2
   tasks:
-    - name: Chercher des événements d'audit (24 h)
+    - name: Envoyer l'alerte synthétique au webhook (jeton dans l'en-tête)
+      ansible.builtin.uri:
+        url: "{{ soc_responder_url }}/hooks"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ soar_webhook_token }}"
+        body_format: json
+        body:
+          search_name: "{{ verify_alert.search_name }}"
+          sid: lab-verify-response
+          result:
+            src: "{{ verify_alert.src }}"
+            dest: "{{ verify_alert.dest }}"
+            rule_id: lab-verify
+            count: "1"
+        ca_path: "{{ lab_pki_ca_cert }}"
+        status_code: [202]
+      register: verify_hook
+      no_log: true
+
+    # « duplicate » : même alerte reçue il y a moins de 5 min (passage
+    # précédent) ; ses traces d'audit sont encore dans la fenêtre cherchée.
+    - name: Exiger que soc-responder ait pris l'alerte en charge
+      ansible.builtin.assert:
+        that: verify_hook.json.status | default('') in ['accepted', 'duplicate']
+        fail_msg: "Réponse du webhook : {{ verify_hook.json | default('?') }}"
+
+    # Le playbook s'exécute après la réponse 202 : attendre l'événement de
+    # l'étape de confinement (la dernière), ou une erreur.
+    - name: Attendre les traces d'audit de cette alerte (index soar)
       ansible.builtin.uri:
         url: "https://{{ lab_nics.socmgmt }}:8089/services/search/jobs"
         method: POST
         body_format: form-urlencoded
         body:
-          search: "| tstats count where index=soar earliest=-24h"
+          search: >-
+            search index=soar sourcetype=soar:audit earliest=-15m
+            src="{{ verify_alert.src }}" search_name="{{ verify_alert.search_name }}"
+            | stats count by event_type result
           exec_mode: oneshot
           output_mode: json
         user: admin
         password: "{{ splunk_admin_password }}"
         force_basic_auth: true
         ca_path: "{{ lab_pki_ca_cert }}"
-      register: verify_soar
+      register: verify_audit
+      until: >-
+        verify_audit.json.results | default([]) | map(attribute='event_type') | list
+        | intersect(['skipped', 'contained', 'error']) | length > 0
+      retries: 12
+      delay: 5
       no_log: true
 
-    - name: Signaler l'absence d'audit (normal avant la première campagne)
-      ansible.builtin.debug:
-        msg: "Événements d'audit soc-responder sur 24 h : {{ (verify_soar.json.results | first | default({})).count | default(0) }}"
+    - name: Exiger un traitement complet, sans blocage ni erreur
+      ansible.builtin.assert:
+        that:
+          - "'received' in verify_events"
+          - "'case' in verify_events"
+          - "'skipped/refused' in verify_steps"
+          - "'contained' not in verify_events"
+          - "'error' not in verify_events"
+        fail_msg: >-
+          Audit de l'alerte synthétique : {{ verify_steps }}. Attendu :
+          received, case (alerte IRIS), skipped/refused (destination sans
+          agent), aucune erreur. Lire index=soar event_type=error pour le détail.
+        success_msg: "Alerte synthétique traitée : {{ verify_steps }}."
+      vars:
+        verify_events: "{{ verify_audit.json.results | map(attribute='event_type') | list }}"
+        verify_steps: >-
+          {{ verify_audit.json.results
+             | map(attribute='event_type') | zip(verify_audit.json.results | map(attribute='result'))
+             | map('join', '/') | list }}
