@@ -5,6 +5,9 @@ misp_core_image: ghcr.io/misp/misp-docker/misp-core:v2.5.53
 # l'image misp-nginx, publiée avec la même étiquette que misp-core.
 misp_nginx_image: ghcr.io/misp/misp-docker/misp-nginx:v2.5.53
 misp_modules_image: ghcr.io/misp/misp-docker/misp-modules:v3.0.2
+# UID/GID de l'utilisateur valkey dans l'image valkey/valkey (Dockerfile
+# officiel) : l'entrée de l'image abandonne root avant de lire la configuration.
+misp_valkey_uid: 999
 # URL publique (misp-core et misp-nginx) : en https, misp-nginx exige les
 # certificats montés.
 misp_base_url: https://misp.socmgmt

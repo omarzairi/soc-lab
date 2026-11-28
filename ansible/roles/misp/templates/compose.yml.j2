@@ -3,7 +3,11 @@ name: misp
 services:
   redis:
     image: valkey/valkey:8.0
-    command: ["valkey-server", "--requirepass", "{{ misp_redis_password }}"]
+    # Mot de passe dans un fichier de configuration, pas sur la ligne de
+    # commande ; lu par l'utilisateur valkey de l'image (UID {{ misp_valkey_uid }}).
+    command: ["valkey-server", "/usr/local/etc/valkey/valkey.conf"]
+    volumes:
+      - /opt/misp/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
     restart: unless-stopped
     mem_limit: 256m
 

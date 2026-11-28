@@ -1,0 +1,4 @@
+# Géré par Ansible (rôle misp) : mot de passe de Valkey, lu dans ce fichier
+# plutôt que sur la ligne de commande (visible par ps et docker inspect).
+# Les autres réglages gardent les valeurs par défaut de l'image.
+requirepass {{ misp_redis_password }}
