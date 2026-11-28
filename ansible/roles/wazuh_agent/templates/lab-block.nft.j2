@@ -1,0 +1,29 @@
+#!/usr/sbin/nft -f
+# Géré par Ansible (rôle wazuh_agent) : ne pas modifier à la main.
+# Confinement du lot 7 : les adresses ajoutées par le script lab-block
+# (réponse active déclenchée par soc-responder) sont bloquées dans les deux
+# sens, et chaque blocage EXPIRE tout seul (« timeout » de l'élément) : un
+# oubli ne peut pas couper l'attaquant indéfiniment.
+# Table séparée de « inet lab » : le rôle nftables ne la touche jamais.
+table inet lab_block
+delete table inet lab_block
+
+table inet lab_block {
+	set blocked {
+		type ipv4_addr
+		flags timeout
+		comment "adresses confinées par soc-responder"
+	}
+
+	# Priorité plus forte que la table du laboratoire : le blocage passe avant
+	# toute autorisation de flux.
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		ip saddr @blocked counter drop comment "trafic entrant de l'attaquant confiné"
+	}
+
+	chain output {
+		type filter hook output priority filter - 10; policy accept;
+		ip daddr @blocked counter drop comment "connexions vers l'attaquant (shell inversé)"
+	}
+}

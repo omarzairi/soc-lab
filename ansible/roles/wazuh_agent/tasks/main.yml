@@ -1,0 +1,114 @@
+# =============================================================================
+# Rôle wazuh_agent : agent Wazuh 4.14 sur les machines surveillées (cible et
+# leurre). Il envoie au manager : intégrité des fichiers (FIM), journaux
+# d'authentification, d'Apache et d'audit, et évaluation de conformité (SCA,
+# politique CIS Ubuntu 24.04 fournie par Wazuh). Il exécute aussi la réponse
+# active « lab-block » (lot 7).
+# =============================================================================
+- name: Créer le dossier des clés de dépôts apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Installer la clé de signature du dépôt Wazuh
+  ansible.builtin.get_url:
+    url: "{{ wazuh_agent_gpg_url }}"
+    dest: /etc/apt/keyrings/wazuh.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Déclarer le dépôt Wazuh 4.x
+  ansible.builtin.deb822_repository:
+    name: wazuh
+    types: [deb]
+    uris: ["{{ wazuh_agent_repo_url }}"]
+    suites: [stable]
+    components: [main]
+    signed_by: /etc/apt/keyrings/wazuh.asc
+
+- name: Installer l'agent à la version épinglée (manager déclaré dès l'installation)
+  ansible.builtin.apt:
+    name:
+      - "wazuh-agent={{ wazuh_agent_version }}"
+      - jq        # lecture des messages JSON de la réponse active
+      - rsyslog   # écrit /var/log/auth.log, lu par l'agent
+    update_cache: true
+    state: present
+  environment:
+    WAZUH_MANAGER: "{{ wazuh_agent_manager }}"
+    WAZUH_AGENT_NAME: "{{ inventory_hostname }}"
+
+- name: Bloquer les mises à jour de l'agent
+  ansible.builtin.dpkg_selections:
+    name: wazuh-agent
+    selection: hold
+
+- name: Écrire le mot de passe d'enrôlement
+  ansible.builtin.copy:
+    content: "{{ wazuh_enrollment_password }}\n"
+    dest: /var/ossec/etc/authd.pass
+    owner: root
+    group: wazuh
+    mode: "0640"
+  no_log: true
+  notify: Redémarrer l'agent
+
+- name: Désigner le manager du laboratoire
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "<address>[^<]*</address>"
+    replace: "<address>{{ wazuh_agent_manager }}</address>"
+  notify: Redémarrer l'agent
+
+- name: Lire la configuration actuelle (journaux déjà déclarés par le paquet)
+  ansible.builtin.slurp:
+    src: /var/ossec/etc/ossec.conf
+  register: wazuh_agent_conf
+
+- name: Retenir les journaux déjà collectés hors du bloc du laboratoire
+  ansible.builtin.set_fact:
+    wazuh_agent_existing_locations: >-
+      {{ (wazuh_agent_conf.content | b64decode
+          | regex_replace('(?s)<!-- BEGIN BLOC GÉRÉ PAR ANSIBLE.*?END BLOC GÉRÉ PAR ANSIBLE[^>]*-->', ''))
+         | regex_findall('<location>([^<]+)</location>') }}
+
+- name: Ajouter le bloc de configuration du laboratoire à ossec.conf
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} BLOC GÉRÉ PAR ANSIBLE (rôle wazuh_agent) -->"
+    insertafter: EOF
+    block: "{{ lookup('ansible.builtin.template', 'ossec-lab.xml.j2') }}"
+  notify: Redémarrer l'agent
+
+- name: Installer la table nftables de confinement (ensemble à expiration)
+  ansible.builtin.template:
+    src: lab-block.nft.j2
+    dest: /etc/nftables.d/lab-block.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  register: wazuh_agent_nft
+
+- name: Charger la table de confinement
+  ansible.builtin.command: nft -f /etc/nftables.d/lab-block.nft
+  when: wazuh_agent_nft.changed
+  changed_when: true
+
+- name: Installer le script de réponse active lab-block
+  ansible.builtin.template:
+    src: lab-block.sh.j2
+    dest: /var/ossec/active-response/bin/lab-block
+    owner: root
+    group: wazuh
+    mode: "0750"
+
+- name: Démarrer l'agent au démarrage
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    state: started
+    enabled: true
