@@ -29,11 +29,19 @@
     suites: [stable]
     components: [main]
     signed_by: /etc/apt/keyrings/grafana.asc
+  register: grafana_repo
 
+- name: Relever les paquets déjà installés
+  ansible.builtin.package_facts:
+    manager: apt
+
+# update_cache : l'index APT n'est relu que si le dépôt vient d'être déclaré ou
+# si Grafana manque encore. Après l'isolement (plus de NAT), un nouveau
+# passage ne doit pas tenter de joindre apt.grafana.com.
 - name: Installer Grafana à la version épinglée
   ansible.builtin.apt:
     name: "grafana={{ grafana_version }}*"
-    update_cache: true
+    update_cache: "{{ grafana_repo is changed or 'grafana' not in ansible_facts.packages }}"
     state: present
 
 - name: Bloquer les mises à jour de Grafana
