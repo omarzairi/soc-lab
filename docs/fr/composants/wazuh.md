@@ -70,7 +70,7 @@ ATT&CK.
 | 100110 | 12 | Effacement de journaux | T1070.002 | clé `log_tamper` |
 | 100111 | 12 | Shell inversé | T1059.004 | clé `reverse_shell` (connect() IPv4 d'un shell) |
 | 100112 | 10 | Outil téléchargé vers `/tmp` | T1105 | clé `exec_tools` + destination temporaire |
-| 100113 | 10 | Pulvérisation de mots de passe | T1110.003 | 4 échecs sur des comptes différents, même IP, 5 min |
+| 100113 | 10 | Pulvérisation de mots de passe | T1110.003 | 6 tentatives sur des comptes inexistants (5710), même IP, 5 min |
 
 **Tests** : chaque règle a au moins un cas dans `cases/local.yml` (vrai journal
 au format d'Ubuntu 24.04). `run.sh` lance le conteneur officiel du manager
