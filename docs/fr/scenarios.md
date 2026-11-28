@@ -17,7 +17,7 @@ partent de Kali (192.168.10.10) vers la cible (192.168.10.20) ou le leurre
 | X3 | transfert d'outil | `wget` de `lab-implant.sh` depuis Kali:8080 | T1105 | Wazuh 100112, Suricata 1000011 |
 | X4 | bit setuid | `chmod u+s` sur une copie de bash | T1548.001 | Wazuh 100109 |
 | X5 | lecture de `/etc/shadow` | `cat /etc/shadow` | T1003.008 | Wazuh 100108 |
-| X6 | effacement de journal | `truncate` d'un journal de test | T1070.002 | Wazuh 100110 |
+| X6 | effacement de journal | journal de test vidé par `sh -c ': > fichier'` | T1070.002 | Wazuh 100110 |
 | X7 | pulvérisation | un mot de passe sur 10 comptes | T1110.003 | Wazuh 100113 |
 | X8 | vol du `.env` piégé (lot 9) | `curl /backup/.env` | T1552.001 | Suricata 1000009, Wazuh 100105 |
 | X9 | mouvement latéral (lot 9) | SSH `backup@backup01` avec les identifiants volés | T1021.004 | Cowrie, Wazuh 100121/100122 |

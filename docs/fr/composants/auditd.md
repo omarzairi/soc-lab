@@ -31,6 +31,11 @@ Points d'explication :
 - **Pas de règle sur la ligne de commande** du shell inversé : auditd encode en
   hexadécimal tout argument contenant une espace ; on détecte donc le
   *comportement* (un shell qui ouvre une connexion réseau), plus robuste.
+- **Limite de `log_tamper`** : la règle voit `truncate(2)` (par chemin) et
+  l'ouverture avec `O_TRUNC` (redirection `: > fichier`, `tee` sans `-a`).
+  La commande GNU `truncate -s 0`, elle, ouvre le fichier sans `O_TRUNC` puis
+  appelle `ftruncate(2)` sur le descripteur, sans chemin à filtrer : elle
+  échappe à l'audit. Le scénario X6 vide donc son journal par une redirection.
 - **Faux positifs maîtrisés** : logrotate est exclu de `log_tamper`, le module
   d'intégrité de Wazuh est exclu des jetons pièges, et les lecteurs légitimes de
   `/etc/shadow` sont écartés par la règle Wazuh 100108.
