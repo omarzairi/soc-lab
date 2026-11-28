@@ -66,7 +66,7 @@
       ansible.builtin.set_fact:
         isolation_result:
           reachable: "{{ not (isolation_ping.unreachable | default(false)) and (isolation_ping.ping | default('')) == 'pong' }}"
-          nat_down: "{{ (isolation_operstate.rc | default(1)) == 0 and isolation_operstate.stdout != 'up' }}"
+          nat_down: "{{ (isolation_operstate.rc | default(1)) == 0 and (isolation_operstate.stdout | trim) == 'down' }}"
           default_route: "{{ (isolation_route.rc | default(1)) != 0 or (isolation_route.stdout | default('') | length > 0) }}"
           egress_blocked: >-
             {{ (((isolation_tcp.rc | default(0)) != 0) and ((isolation_dns.rc | default(0)) != 0))
