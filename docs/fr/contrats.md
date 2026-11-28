@@ -410,6 +410,10 @@ réelles de la sonde pendant les campagnes.
   `{"command": "!lab-block", "arguments": ["add", "<ip>", "<ttl_s>"]}`
   (blocage avec expiration native de l'élément nftables) ou
   `{"command": "!lab-block", "arguments": ["release"]}` (vide l'ensemble).
+  L'API Wazuh ne sait pas limiter un compte à un script : les autres scripts
+  fournis par le paquet sont **retirés des agents** (seuls `lab-block`, les
+  scripts de redémarrage et, si le lot 3.4 est activé, `firewall-drop`
+  restent), pour qu'un compte soc-responder volé ne puisse rien d'autre.
   Le script refuse lui-même toute adresse de `socmgmt` ou `admin`
   (défense en profondeur). Utilisateur d'API dédié : **`soc-responder`**
   (mot de passe `wazuh_api_responder_password`), droits limités à la lecture

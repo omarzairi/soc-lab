@@ -72,3 +72,21 @@ def test_attack_fragment_matches_rule_mitre_ids():
     by_id = {r["detection_id"]: r["technique_id"] for r in rows}
     for rule_id, rule in all_rules().items():
         assert by_id.get(rule_id) == rule.find("mitre/id").text, rule_id
+
+
+# --- réponse active : seul lab-block reste appelable -----------------------------
+
+
+def test_only_lab_block_and_restart_scripts_survive_on_agents():
+    import re
+
+    role = REPO / "ansible" / "roles" / "wazuh_agent"
+    defaults = yaml.safe_load((role / "defaults" / "main.yml").read_text(encoding="utf-8"))
+    assert defaults["wazuh_agent_ar_keep"] == ["lab-block", "restart-wazuh", "restart.sh"]
+    tasks = (role / "tasks" / "main.yml").read_text(encoding="utf-8")
+    assert "wazuh_active_response" in tasks and "'firewall-drop'" in tasks
+    # Même construction que la tâche : chemin terminé par un nom conservé.
+    keep = re.compile("/(" + "|".join(map(re.escape, defaults["wazuh_agent_ar_keep"])) + ")$")
+    stock = ["firewall-drop", "disable-account", "host-deny", "route-null", "kaspersky.py"]
+    assert not [name for name in stock if keep.search("/var/ossec/active-response/bin/" + name)]
+    assert keep.search("/var/ossec/active-response/bin/lab-block")

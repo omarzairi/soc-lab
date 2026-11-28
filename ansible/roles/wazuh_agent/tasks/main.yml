@@ -102,6 +102,28 @@
     group: wazuh
     mode: "0750"
 
+- name: Lister les scripts de réponse active fournis par le paquet
+  ansible.builtin.find:
+    paths: /var/ossec/active-response/bin
+    file_type: any
+  register: wazuh_agent_ar_scripts
+
+# Seuls lab-block (lot 7) et firewall-drop (lot 3.4, s'il est activé) sont
+# appelés (contrat § 16.1) ; le paquet est bloqué en version (dpkg hold), les
+# scripts retirés ne reviennent donc pas.
+- name: Retirer les scripts de réponse active inutilisés
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ wazuh_agent_ar_scripts.files | rejectattr('path', 'search', wazuh_agent_ar_keep_pattern) | list }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  vars:
+    wazuh_agent_ar_kept: >-
+      {{ wazuh_agent_ar_keep
+         + (['firewall-drop'] if lab_settings.wazuh_active_response | default(false) | bool else []) }}
+    wazuh_agent_ar_keep_pattern: "/({{ wazuh_agent_ar_kept | map('regex_escape') | join('|') }})$"
+
 - name: Démarrer l'agent au démarrage
   ansible.builtin.systemd_service:
     name: wazuh-agent
