@@ -6,10 +6,34 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "ansible" / "roles" / "misp_export" / "files" / "misp_export.py"
 ATTRIBUTES = [
-    {"value": "192.168.10.10", "type": "ip-src", "event_id": "7", "category": "Network activity", "comment": "attaquant"},
-    {"value": "c2.lab-campaign.example", "type": "domain", "event_id": "7", "category": "Network activity", "comment": ""},
-    {"value": "a" * 64, "type": "sha256", "event_id": "7", "category": "Payload delivery", "comment": "lab-implant.sh"},
-    {"value": "sqlmap/1.8", "type": "user-agent", "event_id": "7", "category": "Network activity", "comment": "outil"},
+    {
+        "value": "192.168.10.10",
+        "type": "ip-src",
+        "event_id": "7",
+        "category": "Network activity",
+        "comment": "attaquant",
+    },
+    {
+        "value": "c2.lab-campaign.example",
+        "type": "domain",
+        "event_id": "7",
+        "category": "Network activity",
+        "comment": "",
+    },
+    {
+        "value": "a" * 64,
+        "type": "sha256",
+        "event_id": "7",
+        "category": "Payload delivery",
+        "comment": "lab-implant.sh",
+    },
+    {
+        "value": "sqlmap/1.8",
+        "type": "user-agent",
+        "event_id": "7",
+        "category": "Network activity",
+        "comment": "outil",
+    },
     {"value": "x", "type": "yara", "event_id": "7", "category": "Artifacts", "comment": ""},
 ]
 
@@ -49,7 +73,9 @@ def test_failed_fetch_keeps_previous_file(tmp_path, monkeypatch):
         raise OSError("MISP injoignable")
 
     monkeypatch.setattr(mod, "fetch", boom)
-    code = mod.main(["zeek", "--url", "https://misp.socmgmt", "--key-file", str(key), "--out", str(target)])
+    code = mod.main(
+        ["zeek", "--url", "https://misp.socmgmt", "--key-file", str(key), "--out", str(target)]
+    )
     assert code == 1
     assert target.read_text(encoding="utf-8") == "ancien contenu\n"
 
