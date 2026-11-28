@@ -1,0 +1,35 @@
+# =============================================================================
+# Rôle controller : prérequis du lanceur purple sur le contrôleur. Le lanceur
+# n'utilise que la bibliothèque standard de Python (plus PyYAML, déjà dans le
+# venv) : rien à installer, seulement les dossiers de rapports et un client
+# SSH configuré pour joindre Kali et la cible par le réseau d'administration.
+# =============================================================================
+- name: Créer les dossiers des rapports et de l'état du lanceur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ lab_reports_dir }}"
+    - "{{ lab_reports_dir }}/runs"
+    - "{{ lab_state_dir }}/snapshots"
+  become: false
+
+- name: Configurer SSH vers les machines des scénarios
+  ansible.builtin.template:
+    src: ssh_config.j2
+    dest: /home/vagrant/.ssh/config
+    owner: vagrant
+    group: vagrant
+    mode: "0600"
+
+- name: Installer la commande « purple » (raccourci du lanceur)
+  ansible.builtin.copy:
+    content: |
+      #!/usr/bin/env bash
+      # Raccourci : python -m purple depuis le dépôt, avec le Python du laboratoire.
+      cd {{ lab_repo_dir }} && exec /opt/lab/venv/bin/python -m purple "$@"
+    dest: /opt/lab/bin/purple
+    owner: root
+    group: root
+    mode: "0755"

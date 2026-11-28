@@ -1,0 +1,12 @@
+# Géré par Ansible (rôle controller) : accès SSH du lanceur purple.
+# Les VMs sont recréées souvent : pas de vérification des clés d'hôte, sur un
+# réseau d'administration isolé.
+{% for name in ['kali', 'target'] if name in lab_ips %}
+Host {{ name }} {{ name }}.admin
+  HostName {{ lab_ips[name].admin }}
+  User vagrant
+  IdentityFile ~/.ssh/lab_ed25519
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+{% endfor %}

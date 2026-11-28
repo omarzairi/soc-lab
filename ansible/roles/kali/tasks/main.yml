@@ -1,0 +1,53 @@
+# =============================================================================
+# Rôle kali : outils des scénarios d'attaque (lot 6). Ces outils ne servent
+# QUE dans le laboratoire isolé : le lanceur purple refuse toute cible hors
+# du réseau surveillé et n'attaque qu'après une preuve d'isolement.
+# =============================================================================
+- name: Installer les outils des scénarios
+  ansible.builtin.apt:
+    name:
+      - nmap        # S1 : scan de ports et de services
+      - hydra       # S2 : brute force SSH
+      - nikto       # S3 : scan de vulnérabilités web
+      - sqlmap      # S3 : injection SQL
+      - hping3      # S5 : inondation SYN limitée
+      - sshpass     # S4, X7, X9 : connexions avec mot de passe
+      - netcat-openbsd   # X2 : écoute du shell inversé
+      - curl
+      - python3
+    state: present
+
+- name: Créer le dossier des fichiers des scénarios
+  ansible.builtin.file:
+    path: "/opt/purple/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [wordlists, payloads]
+
+- name: Déployer la liste de mots de passe et la charge utile inoffensive
+  ansible.builtin.copy:
+    src: "{{ lab_repo_dir }}/purple/{{ item.src }}"
+    dest: "/opt/purple/{{ item.src }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: wordlists/ssh-passwords.txt, mode: "0644" }
+    - { src: payloads/lab-implant.sh, mode: "0755" }
+
+- name: Installer le petit serveur HTTP du scénario T1105 (démarré à la demande)
+  ansible.builtin.template:
+    src: lab-http.service.j2
+    dest: /etc/systemd/system/lab-http.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger systemd
+
+- name: Garder ce serveur arrêté hors des scénarios
+  ansible.builtin.systemd_service:
+    name: lab-http.service
+    enabled: false
+    daemon_reload: true
