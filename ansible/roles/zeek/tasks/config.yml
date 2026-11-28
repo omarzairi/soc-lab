@@ -1,0 +1,103 @@
+# Configuration de Zeek. Toute modification notifie « zeek configuration
+# changed » : « zeekctl check » valide d'abord l'ensemble, puis Zeek est
+# redémarré (voir handlers/main.yml).
+
+# --- zeekctl -------------------------------------------------------------------
+- name: Configurer zeekctl, le nœud et les réseaux locaux
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ zeek_prefix }}/etc/{{ item }}"
+    owner: root
+    group: zeek
+    mode: "0644"
+  loop:
+    - zeekctl.cfg
+    - node.cfg
+    - networks.cfg
+  notify: zeek configuration changed
+
+# Journaux : le paquet crée logs/ et spool/ en 2770 root:zeek. Zeek tourne en
+# root (zeekctl) : le groupe n'a besoin que de LIRE. 2750 donne la lecture au
+# groupe « zeek » (dont splunkfwd, via splunk_uf_extra_groups) sans droit
+# d'écriture ; le bit setgid transmet le groupe aux fichiers créés.
+- name: Restreindre les dossiers de journaux à la lecture pour le groupe zeek
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: zeek
+    mode: "2750"
+  loop:
+    - "{{ zeek_prefix }}/logs"
+    - "{{ zeek_prefix }}/spool"
+
+# --- Scripts du laboratoire -------------------------------------------------------
+- name: Créer les dossiers des scripts du laboratoire et du fichier Intel
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ zeek_site_dir }}"
+    - "{{ zeek_intel_file | dirname }}"
+
+# Copie du CONTENU de detections/zeek/site/ (barre oblique finale de la
+# source). La copie ajoute ou remplace, sans jamais supprimer : le fichier
+# Intel écrit par MISP, dans le sous-dossier intel/, n'est pas touché.
+- name: Copier les scripts de détection du laboratoire (module SOCLab)
+  ansible.builtin.copy:
+    src: "{{ zeek_site_src }}"
+    dest: "{{ zeek_site_dir }}/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  notify: zeek configuration changed
+
+# En-tête seul (aucun indicateur) : le framework Intel exige un fichier
+# existant avec sa ligne « #fields » (champs séparés par des tabulations).
+# force: false : l'export MISP (lot 9) réécrit ensuite ce fichier, Ansible
+# ne le remplace jamais. Zeek le relit automatiquement à chaque modification.
+- name: Créer le fichier Intel MISP s'il est absent (en-tête seul)
+  ansible.builtin.copy:
+    dest: "{{ zeek_intel_file }}"
+    content: "#fields\tindicator\tindicator_type\tmeta.source\tmeta.desc\n"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+- name: Déployer la politique locale local.zeek
+  ansible.builtin.template:
+    src: local.zeek.j2
+    dest: "{{ zeek_prefix }}/share/zeek/site/local.zeek"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: zeek configuration changed
+
+# --- Service et tâches périodiques ------------------------------------------------
+# « zeekctl cron » toutes les 5 minutes (méthode documentée par Zeek) :
+# redémarre un nœud planté, supprime les archives trop anciennes
+# (LogExpireInterval), contrôle l'espace disque et écrit stats.log.
+# La rotation horaire elle-même est faite par Zeek (LogRotationInterval).
+# Cron et non un minuteur systemd : un minuteur tuerait, à la fin de sa tâche,
+# le Zeek qu'il viendrait de relancer (processus restés dans son groupe).
+- name: Planifier la maintenance zeekctl (cron)
+  ansible.builtin.cron:
+    name: zeekctl cron
+    cron_file: zeekctl
+    user: root
+    minute: "*/5"
+    job: "{{ zeek_prefix }}/bin/zeekctl cron"
+
+- name: Installer l'unité systemd de Zeek
+  ansible.builtin.template:
+    src: zeek.service.j2
+    dest: /etc/systemd/system/zeek.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: zeek configuration changed

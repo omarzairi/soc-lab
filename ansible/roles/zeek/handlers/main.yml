@@ -1,0 +1,16 @@
+# Gestionnaires du rôle zeek, déclenchés par « zeek configuration changed »
+# et exécutés dans CET ordre : si « zeekctl check » échoue (erreur de script,
+# configuration invalide), le play s'arrête et le Zeek en cours n'est pas
+# redémarré avec une configuration cassée.
+- name: Vérifier la configuration Zeek
+  ansible.builtin.command:
+    cmd: "{{ zeek_prefix }}/bin/zeekctl check"
+  changed_when: false
+  listen: zeek configuration changed
+
+- name: Redémarrer Zeek
+  ansible.builtin.systemd_service:
+    name: zeek.service
+    state: restarted
+    daemon_reload: true
+  listen: zeek configuration changed

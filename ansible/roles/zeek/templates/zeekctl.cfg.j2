@@ -1,0 +1,44 @@
+# Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+#
+# Configuration de ZeekControl (zeekctl), l'outil qui installe, lance,
+# surveille et fait tourner les journaux de Zeek. Base : fichier livré avec
+# Zeek 8.0, réglages du laboratoire commentés.
+
+# Pas de serveur de messagerie dans le laboratoire isolé : envoi désactivé
+# (SendMail vide) et rapports par courriel coupés.
+MailTo = root@localhost
+SendMail =
+MailConnectionSummary = 0
+MailHostUpDown = 0
+
+# Pourcentage minimal d'espace disque libre avant alerte (zeekctl cron).
+MinDiskSpace = 5
+
+# Rotation des journaux par Zeek, en secondes : logs/current/*.log est archivé
+# (et compressé) dans logs/<date>/ toutes les heures.
+LogRotationInterval = {{ zeek_log_rotation_interval }}
+CompressLogs = 1
+# Conservation des archives : supprimées au-delà de ce délai par zeekctl cron
+# (les données restent dans Splunk).
+LogExpireInterval = {{ zeek_log_expire_interval }}
+
+# Statistiques de fonctionnement (spool/stats.log), conservées 7 jours.
+StatsLogEnable = 1
+StatsLogExpireInterval = 7
+StatusCmdShowAll = 0
+# Dossiers de diagnostic des plantages, conservés 7 jours.
+CrashExpireInterval = 7
+
+# Politique locale chargée au démarrage (share/zeek/site/local.zeek).
+SitePolicyScripts = local.zeek
+
+# Emplacements standard des paquets officiels.
+LogDir = {{ zeek_prefix }}/logs
+SpoolDir = {{ zeek_prefix }}/spool
+BrokerDBDir = {{ zeek_prefix }}/spool/brokerstore
+FileExtractDir = {{ zeek_prefix }}/spool/extract_files
+CfgDir = {{ zeek_prefix }}/etc
+
+# Serveur HTTP de métriques Prometheus désactivé (0) : inutile ici, et un
+# port en écoute de moins sur la sonde.
+MetricsPort = 0

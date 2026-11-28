@@ -1,0 +1,27 @@
+# Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+#
+# Zeek n'est pas livré avec une unité systemd : zeekctl lance lui-même le
+# processus Zeek en arrière-plan puis rend la main. D'où « oneshot » +
+# « RemainAfterExit » : l'unité reste « active » après « zeekctl deploy », et
+# « systemctl stop zeek » appelle « zeekctl stop ». La relance d'un Zeek
+# planté est assurée par « zeekctl cron » (/etc/cron.d/zeekctl).
+[Unit]
+Description=Zeek (zeekctl, noeud autonome sur {{ zeek_capture_interface }})
+# La carte d'écoute doit être prête (service du rôle sensor_capture).
+After=network-online.target lab-capture-offload.service
+Wants=network-online.target lab-capture-offload.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# deploy = check + install + (re)démarrage : la configuration en place est
+# toujours vérifiée et installée avant le lancement.
+ExecStart={{ zeek_prefix }}/bin/zeekctl deploy
+ExecStop={{ zeek_prefix }}/bin/zeekctl stop
+# zeekctl deploy analyse tous les scripts avant de démarrer : quelques
+# dizaines de secondes sur une petite VM.
+TimeoutStartSec=300
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

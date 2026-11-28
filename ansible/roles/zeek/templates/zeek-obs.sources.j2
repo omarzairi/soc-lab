@@ -1,0 +1,8 @@
+# Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+# Dépôt officiel des binaires Zeek (openSUSE Build Service, projet
+# security:zeek), format deb822. Dépôt « plat » : la suite est « / » et il
+# n'y a pas de composant. « Signed-By » limite la clé à ce seul dépôt.
+Types: deb
+URIs: {{ zeek_obs_repo_url }}
+Suites: /
+Signed-By: {{ zeek_keyring }}
