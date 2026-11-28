@@ -14,14 +14,24 @@ def rules_for(vm: str, cfg=None) -> list[dict]:
 
 
 def test_firewall_ssh_admin_from_controller():
-    expected = {"net": "admin", "saddr": "192.168.99.5", "proto": "tcp", "ports": [22],
-                "flow": "ssh-admin"}
+    expected = {
+        "net": "admin",
+        "saddr": "192.168.99.5",
+        "proto": "tcp",
+        "ports": [22],
+        "flow": "ssh-admin",
+    }
     assert expected in rules_for("kali")
 
 
 def test_firewall_host_alias():
-    expected = {"net": "socmgmt", "saddr": "192.168.20.1", "proto": "tcp", "ports": [8000],
-                "flow": "analyst-splunk"}
+    expected = {
+        "net": "socmgmt",
+        "saddr": "192.168.20.1",
+        "proto": "tcp",
+        "ports": [8000],
+        "flow": "analyst-splunk",
+    }
     assert expected in rules_for("splunk")
 
 
@@ -39,8 +49,15 @@ def test_firewall_includes_decoy_when_deception_enabled():
 
 def test_firewall_any_protocol_has_no_ports():
     rules = [r for r in rules_for("target") if r["flow"] == "monitored-services"]
-    assert rules == [{"net": "monitored", "saddr": "192.168.10.10", "proto": "any",
-                      "ports": None, "flow": "monitored-services"}]
+    assert rules == [
+        {
+            "net": "monitored",
+            "saddr": "192.168.10.10",
+            "proto": "any",
+            "ports": None,
+            "flow": "monitored-services",
+        }
+    ]
 
 
 def test_firewall_ignores_flows_to_other_vms():
