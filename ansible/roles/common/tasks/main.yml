@@ -40,10 +40,13 @@
     - apt-daily-upgrade.timer
   when: ansible_facts['distribution'] == 'Ubuntu'
 
+# Rafraîchir le cache ne modifie pas la configuration : pas de « changed »
+# (un second passage doit afficher changed=0, contrat § 1).
 - name: Mettre à jour le cache apt
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
+  changed_when: false
   when: common_online
 
 - name: Vérifier si la mise à niveau initiale a déjà eu lieu
