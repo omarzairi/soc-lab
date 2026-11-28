@@ -81,7 +81,8 @@ case "$command" in
   up) lab_up "$REPO_ROOT" "$SIZE_PROFILE" "$ONLY" "$ARTIFACTS" ;;
   halt) lab_vagrant "$REPO_ROOT" halt ;;
   status) lab_vagrant "$REPO_ROOT" status ;;
-  destroy) lab_vagrant "$REPO_ROOT" destroy --force ;;
+  # Le contrôleur recréé aura une nouvelle clé d'hôte SSH.
+  destroy) lab_vagrant "$REPO_ROOT" destroy --force && rm -f "$REPO_ROOT/.lab/ssh/known_hosts" ;;
   ssh) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" ssh "$@" ;;
   snapshot) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" snapshot save "$1" ;;
   restore) [[ -n "${1:-}" ]] || { usage; exit 2; }; lab_vagrant "$REPO_ROOT" snapshot restore "$1" --no-provision ;;

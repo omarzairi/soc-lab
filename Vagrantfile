@@ -28,8 +28,8 @@ LAB_PUBKEY = File.read(LAB_PUBKEY_FILE).strip
 
 Vagrant.configure('2') do |config|
   config.vm.box_check_update = false
-  # Par défaut, aucune VM ne voit le dépôt (il contient le mot de passe du
-  # coffre Ansible) : seul le contrôleur le monte, plus bas.
+  # Par défaut, aucune VM ne voit le dépôt (.lab/secrets contient les mots de
+  # passe et la clé de l'AC) : seul le contrôleur le monte, plus bas.
   config.vm.synced_folder '.', '/vagrant', disabled: true
 
   LAB[:vms].each do |vm|
