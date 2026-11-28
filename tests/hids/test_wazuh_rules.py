@@ -1,0 +1,72 @@
+"""Cohérence des règles Wazuh, de leurs cas de test et du fragment ATT&CK."""
+
+import csv
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+RULES = REPO / "detections" / "wazuh" / "rules"
+CASES = REPO / "detections" / "tests" / "wazuh" / "cases"
+
+
+def parse_rules(path: Path) -> list[ET.Element]:
+    # Les fichiers de règles Wazuh ont plusieurs éléments racine <group> :
+    # on les enveloppe pour les lire comme du XML standard.
+    root = ET.fromstring(f"<root>{path.read_text(encoding='utf-8')}</root>")
+    return root.findall(".//rule")
+
+
+def all_rules() -> dict[str, ET.Element]:
+    rules = {}
+    for path in sorted(RULES.glob("*.xml")):
+        for rule in parse_rules(path):
+            assert rule.get("id") not in rules, f"identifiant en double : {rule.get('id')}"
+            rules[rule.get("id")] = rule
+    return rules
+
+
+def all_cases() -> list[dict]:
+    cases = []
+    for path in sorted(CASES.glob("*.yml")):
+        cases += yaml.safe_load(path.read_text(encoding="utf-8")) or []
+    return cases
+
+
+def test_rule_ids_in_local_range():
+    for rule_id in all_rules():
+        assert 100100 <= int(rule_id) <= 100199, rule_id
+
+
+@pytest.mark.parametrize("rule_id", [str(i) for i in range(100100, 100114)])
+def test_contract_rules_exist_with_mitre_and_level(rule_id):
+    rule = all_rules()[rule_id]
+    assert rule.find("mitre/id") is not None, f"{rule_id} sans technique ATT&CK"
+    assert 3 <= int(rule.get("level")) <= 15
+    assert rule.find("description").text.strip()
+
+
+def test_every_rule_has_a_test_case():
+    covered = {str(case["expected_rule"]) for case in all_cases()}
+    missing = sorted(set(all_rules()) - covered)
+    assert not missing, f"règles sans cas de test : {missing}"
+
+
+def test_cases_are_well_formed():
+    for case in all_cases():
+        assert case.get("name")
+        assert "expected_rule" in case
+        assert case.get("skip") or case.get("log") or case.get("logs"), case["name"]
+
+
+def test_attack_fragment_matches_rule_mitre_ids():
+    rows = []
+    for name in ("wazuh.csv", "deception.csv"):
+        path = REPO / "detections" / "attack" / name
+        if path.exists():
+            rows += [r for r in csv.DictReader(path.open(encoding="utf-8")) if r["source"] == "wazuh"]
+    by_id = {r["detection_id"]: r["technique_id"] for r in rows}
+    for rule_id, rule in all_rules().items():
+        assert by_id.get(rule_id) == rule.find("mitre/id").text, rule_id
