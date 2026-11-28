@@ -1,0 +1,9 @@
+# Collections Ansible utilisées par les rôles, versions ÉPINGLÉES
+# (dernières versions compatibles avec ansible-core 2.21, vérifiées le 2026-11-27).
+collections:
+  - name: community.general     # modules système divers (timezone…)
+    version: "14.0.1"
+  - name: ansible.posix         # sysctl, authorized_key, mount…
+    version: "2.2.2"
+  - name: community.crypto      # autorité de certification du laboratoire (plan 3)
+    version: "3.6.0"

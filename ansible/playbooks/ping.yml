@@ -1,0 +1,8 @@
+---
+# Vérifie qu'Ansible joint chaque VM active (SSH + Python opérationnels).
+- name: Joindre toutes les machines du laboratoire
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Tester la connexion Ansible
+      ansible.builtin.ping:

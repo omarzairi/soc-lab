@@ -67,6 +67,8 @@ Vagrant.configure('2') do |config|
       # d'artefacts (/lab-store, pour distribuer les paquets Splunk).
       node.vm.synced_folder '.', '/vagrant'
       node.vm.synced_folder LAB[:store], '/lab-store'
+      # Environnement Ansible épinglé (voir scripts/controller/bootstrap.sh).
+      node.vm.provision 'bootstrap', type: 'shell', path: 'scripts/controller/bootstrap.sh'
     end
   end
 end
