@@ -205,7 +205,7 @@ détections attendues par le lanceur purple et par Grafana.
 | `SOC-ALR-10 IOC MISP` | alerte (lot 9) | `src`/`dest`/domaine/hash présent dans le lookup `misp_ioc` |
 | `SOC-ALR-11 Inondation SYN` | alerte | SID 1000008 |
 | `SOC-COR-01 Scan puis brute force` | corrélation (cahier) | même `src` : scan Suricata/Zeek **et** échecs SSH Wazuh en 10 min (`stats` multi-index, pas de `join`) |
-| `SOC-COR-02 Score de risque` | corrélation avancée | somme de risque par `src` sur 30 min ≥ seuil **et** ≥ 2 tactiques (index `soc_risk`) |
+| `SOC-COR-02 Score de risque` | corrélation avancée | somme de risque par `src` sur 30 min ≥ seuil **et** ≥ 2 techniques distinctes couvrant ≥ 2 tactiques (index `soc_risk`) |
 | `SOC-RSK-01 Alimentation risque` | planifiée | écrit les détections pondérées dans `soc_risk` (`collect`) |
 | `SOC-RPT-01` à `SOC-RPT-xx` | rapports | recherches d'analyse (≥ 10 recherches au total avec les alertes) |
 

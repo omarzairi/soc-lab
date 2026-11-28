@@ -69,7 +69,10 @@ passage, sans limite, et reste lisible.
    ATT&CK (lookup `attack_mapping`), puis est écrite dans l'index `soc_risk`
    (`collect`) ;
 2. **SOC-COR-02** : alerte quand une source cumule **≥ 100 points sur au moins
-   2 tactiques différentes en 30 minutes**.
+   2 techniques distinctes couvrant au moins 2 tactiques, en 30 minutes**.
+   Une technique peut relever de plusieurs tactiques (T1078, règle 100101, en
+   a quatre) : sans le compte des techniques, une seule détection répétée
+   passerait pour une chaîne d'attaque.
 
 Intérêt : une détection isolée (un scan) ne réveille pas l'analyste ; une
 **chaîne** (reconnaissance + accès + persistance) le fait, même si chaque
