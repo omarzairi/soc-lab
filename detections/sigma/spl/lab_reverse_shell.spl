@@ -1,0 +1,1 @@
+index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="SYSCALL" data.audit.key="reverse_shell" (data.audit.exe IN ("*/bash", "*/dash"))

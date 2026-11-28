@@ -1,0 +1,1 @@
+index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="SYSCALL" data.audit.key="setuid"

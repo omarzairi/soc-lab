@@ -1,0 +1,20 @@
+title: Bit setuid posé avec chmod
+id: 5a0c2a52-7d0e-4a73-9a5f-1f0f6d3a7c02
+status: experimental
+description: chmod u+s ou g+s, préparation d'une élévation de privilèges (adapté de SigmaHQ « Setuid and Setgid »).
+references:
+  - https://attack.mitre.org/techniques/T1548/001/
+author: Équipe SOC ENICarthage
+date: 2026-11-28
+tags:
+  - attack.privilege-escalation
+  - attack.t1548.001
+logsource:
+  product: linux
+  service: auditd
+detection:
+  selection:
+    type: SYSCALL
+    key: setuid
+  condition: selection
+level: high
