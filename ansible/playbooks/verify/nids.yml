@@ -33,12 +33,14 @@
     - name: Relever l'état des services
       ansible.builtin.service_facts:
 
-    - name: Vérifier que Suricata et Zeek sont actifs
+    # Zeek : zeek.service est un service « oneshot » (RemainAfterExit) que
+    # service_facts rapporte « stopped » même actif ; son état réel est
+    # contrôlé plus bas par « zeekctl status ».
+    - name: Vérifier que Suricata est actif
       ansible.builtin.assert:
         that:
           - ansible_facts.services['suricata.service'].state == 'running'
-          - ansible_facts.services['zeek.service'].state in ['running', 'exited']
-        fail_msg: "Suricata ou Zeek n'est pas actif : systemctl status suricata zeek"
+        fail_msg: "Suricata n'est pas actif : systemctl status suricata"
         quiet: true
 
     # Validation de la configuration en place avec nos règles seulement : un
