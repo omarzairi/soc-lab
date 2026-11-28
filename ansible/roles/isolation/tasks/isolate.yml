@@ -1,0 +1,58 @@
+# =============================================================================
+# Isolement (cahier § 4.7) : avant toute attaque, l'interface NAT de chaque
+# machine est désactivée et Kali ne peut plus émettre que vers le réseau
+# surveillé. L'isolement n'est volontairement PAS persistant : une VM
+# redémarrée revient connectée ; la sécurité repose donc sur la vérification
+# de l'état réel juste avant chaque campagne (verify/isolation.yml).
+# =============================================================================
+- name: Lire l'interface NAT notée au provisionnement
+  ansible.builtin.slurp:
+    src: "{{ lab_etc_dir }}/nat_iface"
+  register: isolation_nat_iface_file
+
+- name: Retenir le nom de l'interface NAT
+  ansible.builtin.set_fact:
+    isolation_nat_iface: "{{ isolation_nat_iface_file.content | b64decode | trim }}"
+
+- name: Préparer la liste blanche de sortie de Kali
+  ansible.builtin.template:
+    src: lab-isolation.nft.j2
+    dest: "{{ lab_etc_dir }}/isolation.nft"   # hors /etc/nftables.d : non persistant
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  when: "'attackers' in group_names"
+
+- name: Vérifier si la liste blanche est déjà chargée
+  ansible.builtin.command: nft list table inet lab_isolation
+  register: isolation_table
+  changed_when: false
+  failed_when: false
+  when: "'attackers' in group_names"
+
+- name: Charger la liste blanche de sortie de Kali
+  ansible.builtin.command: nft -f {{ lab_etc_dir }}/isolation.nft
+  changed_when: true
+  when:
+    - "'attackers' in group_names"
+    - isolation_table.rc != 0
+
+- name: Lire l'état de l'interface NAT
+  ansible.builtin.command: cat /sys/class/net/{{ isolation_nat_iface }}/operstate
+  register: isolation_operstate
+  changed_when: false
+
+- name: Détacher l'interface NAT de NetworkManager (sinon il la réactive)
+  ansible.builtin.command: nmcli device disconnect {{ isolation_nat_iface }}
+  register: isolation_nmcli
+  changed_when: isolation_nmcli.rc == 0
+  failed_when: false
+  when:
+    - "'attackers' in group_names"
+    - isolation_operstate.stdout == 'up'
+
+- name: Désactiver l'interface NAT
+  ansible.builtin.command: ip link set dev {{ isolation_nat_iface }} down
+  changed_when: true
+  when: isolation_operstate.stdout != 'down'

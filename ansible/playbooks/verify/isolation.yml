@@ -1,0 +1,132 @@
+# =============================================================================
+# « lab verify isolation » : preuve que le laboratoire est isolé (cahier § 4.7).
+# FERMÉ PAR DÉFAUT : toute machine injoignable, tout contrôle impossible ou
+# douteux compte comme « non isolé ». La preuve est écrite en JSON dans
+# reports/isolation/ (horodatage UTC + latest.json) ; le lanceur d'attaques
+# refuse de démarrer sans une preuve récente et vérifiée.
+# Contrôles par machine :
+#   - l'interface NAT notée au provisionnement est désactivée ;
+#   - aucune route par défaut ;
+#   - sur Kali : ni connexion TCP vers Internet ni résolution DNS externe.
+# =============================================================================
+- name: Contrôle de l'isolement de chaque machine
+  hosts: all
+  become: true
+  gather_facts: false
+  ignore_unreachable: true
+  tags: [isolation]
+  tasks:
+    - name: Retenir la liste des machines contrôlées
+      ansible.builtin.set_fact:
+        isolation_targets: "{{ ansible_play_hosts_all }}"
+      delegate_to: localhost
+      delegate_facts: true
+      run_once: true
+
+    - name: Tester la joignabilité de la machine
+      ansible.builtin.ping:
+      register: isolation_ping
+
+    - name: Lire l'interface NAT notée au provisionnement
+      ansible.builtin.slurp:
+        src: "{{ lab_etc_dir }}/nat_iface"
+      register: isolation_nat_iface_file
+      failed_when: false
+
+    - name: Lire l'état de l'interface NAT
+      ansible.builtin.command: >-
+        cat /sys/class/net/{{ (isolation_nat_iface_file.content | default('') | b64decode | trim) or 'absente' }}/operstate
+      register: isolation_operstate
+      changed_when: false
+      failed_when: false
+
+    - name: Chercher une route par défaut
+      ansible.builtin.command: ip -4 route show default
+      register: isolation_route
+      changed_when: false
+      failed_when: false
+
+    - name: Tenter une connexion TCP vers Internet depuis Kali (doit échouer)
+      ansible.builtin.command: timeout 3 bash -c '</dev/tcp/1.1.1.1/443'
+      register: isolation_tcp
+      changed_when: false
+      failed_when: false
+      when: "'attackers' in group_names"
+
+    - name: Tenter une résolution DNS externe depuis Kali (doit échouer)
+      ansible.builtin.command: timeout 5 getent hosts example.com
+      register: isolation_dns
+      changed_when: false
+      failed_when: false
+      when: "'attackers' in group_names"
+
+    # set_fact s'exécute sur le contrôleur : il fonctionne même quand la
+    # machine est injoignable, et produit alors un résultat « non isolé ».
+    - name: Consigner le résultat de la machine
+      ansible.builtin.set_fact:
+        isolation_result:
+          reachable: "{{ not (isolation_ping.unreachable | default(false)) and (isolation_ping.ping | default('')) == 'pong' }}"
+          nat_down: "{{ (isolation_operstate.rc | default(1)) == 0 and isolation_operstate.stdout != 'up' }}"
+          default_route: "{{ (isolation_route.rc | default(1)) != 0 or (isolation_route.stdout | default('') | length > 0) }}"
+          egress_blocked: >-
+            {{ (((isolation_tcp.rc | default(0)) != 0) and ((isolation_dns.rc | default(0)) != 0))
+               if 'attackers' in group_names else None }}
+
+- name: Rédaction de la preuve d'isolement
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tags: [isolation]
+  vars:
+    isolation_unknown:
+      reachable: false
+      nat_down: false
+      default_route: true
+      egress_blocked: false
+  tasks:
+    - name: Rassembler les résultats (machine sans résultat = non isolée)
+      ansible.builtin.set_fact:
+        isolation_hosts: >-
+          {{ isolation_hosts | default({}) | combine({item: hostvars[item].isolation_result | default(isolation_unknown)}) }}
+      loop: "{{ isolation_targets | default([]) }}"
+
+    - name: Évaluer chaque machine
+      ansible.builtin.set_fact:
+        isolation_failed: >-
+          {{ isolation_failed | default([]) + ([item.key] if not (
+               (item.value.reachable | bool) and (item.value.nat_down | bool)
+               and not (item.value.default_route | bool)
+               and (item.value.egress_blocked is none or (item.value.egress_blocked | bool))
+             ) else []) }}
+      loop: "{{ isolation_hosts | default({}) | dict2items }}"
+
+    - name: Composer la preuve
+      ansible.builtin.set_fact:
+        isolation_report:
+          verified: "{{ (isolation_hosts | default({}) | length > 0) and (isolation_failed | default([]) | length == 0) }}"
+          timestamp: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+          failed: "{{ isolation_failed | default([]) }}"
+          hosts: "{{ isolation_hosts | default({}) }}"
+
+    - name: Créer le dossier des preuves
+      ansible.builtin.file:
+        path: "{{ lab_reports_dir }}/isolation"
+        state: directory
+        mode: "0755"
+
+    - name: Écrire la preuve horodatée et la dernière preuve
+      ansible.builtin.copy:
+        content: "{{ isolation_report | to_nice_json }}\n"
+        dest: "{{ item }}"
+        mode: "0644"
+      loop:
+        - "{{ lab_reports_dir }}/isolation/{{ isolation_report.timestamp | replace(':', '') }}.json"
+        - "{{ lab_reports_dir }}/isolation/latest.json"
+
+    - name: Exiger un laboratoire isolé
+      ansible.builtin.assert:
+        that: isolation_report.verified | bool
+        fail_msg: >-
+          Isolement NON vérifié pour : {{ isolation_report.failed | join(', ') or 'aucune machine contrôlée' }}.
+          Lancer « lab isolate », vérifier que toutes les VMs sont démarrées, puis recommencer.
+        success_msg: "Laboratoire isolé : {{ isolation_hosts | length }} machines vérifiées."
