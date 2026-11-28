@@ -1,0 +1,12 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Règles ET Open désactivées par suricata-update (variable
+# suricata_update_disabled_rules). Une sélection par ligne :
+#   2013028                       un SID précis
+#   group:emerging-info.rules     tout un fichier de la distribution ET
+#   re:^.*ET INFO.*$              les règles dont le texte correspond
+# Désactiver plutôt que supprimer : la règle reste visible dans suricata.rules,
+# commentée, et la décision est tracée ici (réglage des faux positifs).
+{% for selection in suricata_update_disabled_rules %}
+{{ selection }}
+{% endfor %}

@@ -1,0 +1,23 @@
+# Gestionnaires du rôle suricata, exécutés en fin de play dans CET ordre :
+# le rechargement des règles passe avant un éventuel redémarrage complet.
+- name: Appliquer la configuration tmpfiles de Suricata
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create /etc/tmpfiles.d/suricata.conf
+  changed_when: true
+
+# « reloaded » envoie SIGUSR2 (ExecReload de l'unité du paquet) : Suricata
+# recharge règles et seuils sans couper la capture. Si le service est arrêté,
+# le module le démarre.
+- name: Recharger les règles Suricata
+  ansible.builtin.systemd_service:
+    name: suricata.service
+    state: reloaded
+
+# Nécessaire après un changement de suricata.yaml ou de l'unité systemd (la
+# configuration principale n'est lue qu'au démarrage). Le fichier a déjà été
+# validé par « suricata -T » avant d'être installé.
+- name: Redémarrer Suricata
+  ansible.builtin.systemd_service:
+    name: suricata.service
+    state: restarted
+    daemon_reload: true

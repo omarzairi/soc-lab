@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+# Dépôt APT du PPA {{ suricata_ppa }} (format deb822, lu par APT depuis
+# Ubuntu 24.04). « Signed-By » limite la confiance accordée à cette clé à CE
+# seul dépôt : elle ne peut pas signer des paquets d'un autre dépôt.
+Types: deb
+URIs: https://ppa.launchpadcontent.net/{{ suricata_ppa | regex_replace('^ppa:', '') }}/ubuntu
+Suites: {{ ansible_facts['distribution_release'] }}
+Components: main
+Signed-By: {{ suricata_ppa_keyring }}

@@ -1,0 +1,16 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Planification de lab-suricata-update.service. « systemctl list-timers »
+# affiche la prochaine exécution.
+[Unit]
+Description=Planification de la mise a jour des regles Suricata
+
+[Timer]
+OnCalendar={{ suricata_update_on_calendar }}
+# Décalage aléatoire : évite que toutes les sondes interrogent ET au même instant.
+RandomizedDelaySec=1h
+# Rattrape une exécution manquée pendant que la VM était éteinte.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
