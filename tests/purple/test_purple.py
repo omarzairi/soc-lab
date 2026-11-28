@@ -1,6 +1,7 @@
 """Lanceur purple : verrou de sécurité, scénarios, mesures et rapports."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -94,6 +95,20 @@ def test_repository_scenarios_are_valid_and_cover_s1_to_s5():
     assert {"benign", "S1", "S2", "S3", "S4", "S5"} <= ids
     for scenario in loaded:
         assert scenarios.validate(scenario) == [], scenario["id"]
+
+
+def test_x6_clears_its_log_with_a_call_that_log_tamper_audits():
+    # Règles auditd log_tamper : truncate(2), openat avec O_TRUNC, unlink et
+    # rename sous /var/log. GNU truncate ouvre SANS O_TRUNC puis appelle
+    # ftruncate(2) sur le descripteur : invisible. Une redirection « > » (ou
+    # tee sans -a) ouvre avec O_TRUNC. La préparation ne doit pas le faire :
+    # elle déclencherait seule 100110 et le scénario passerait sans que
+    # l'effacement lui-même soit vu.
+    x6 = next(s for s in scenarios.load_all(REPO / "purple" / "scenarios") if s["id"] == "X6")
+    *setup, clear = [part for step in x6["steps"] for part in step["run"].split("&&")]
+    o_trunc = re.compile(r"(?<!>)>(?!>)\s*/var/log/|\btee\s+(?!-a\b)(?:\S+\s+)*?/var/log/")
+    assert not [part for part in setup if o_trunc.search(part)]
+    assert o_trunc.search(clear) and not re.search(r"\btruncate\b", clear)
 
 
 def test_validation_rejects_targets_outside_the_monitored_network():
