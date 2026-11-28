@@ -57,10 +57,17 @@
     mode: "0644"
   notify: Reconstruire soc-responder
 
-- name: Construire et démarrer soc-responder
+# Le gestionnaire (build + recreate) construit l'image dès qu'un fichier a
+# changé, au premier passage compris ; la tâche suivante ne construit que si
+# l'image manque encore. Une seule construction au premier déploiement, aucune
+# quand rien n'a changé.
+- name: Reconstruire soc-responder si son code ou sa configuration a changé
+  ansible.builtin.meta: flush_handlers
+
+- name: Démarrer soc-responder
   community.docker.docker_compose_v2:
     project_src: /opt/soc-responder
-    build: always
+    build: policy
     state: present
     wait: true
 
