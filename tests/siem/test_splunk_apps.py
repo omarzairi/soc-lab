@@ -87,6 +87,24 @@ def test_cahier_correlation_uses_stats_not_join():
     assert "index=nids_" in body and "index=hids_wazuh" in body
 
 
+def test_single_quoted_fields_only_in_eval_and_where():
+    # 'champ' désigne un champ seulement dans les expressions d'eval/where ;
+    # ailleurs (stats, table…) les apostrophes font partie du nom :
+    # values('a.b') ne lit pas le champ a.b et le résultat reste vide.
+    macros = {
+        f"macro {k}": v for k, v in stanzas(APPS / "soc_lab/default/macros.conf").items()
+    }
+    for name, body in {**searches(), **macros}.items():
+        match = re.search(r"^(?:search|definition) = (.+)$", body, re.MULTILINE)
+        if not match:
+            continue
+        text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', match.group(1))  # chaînes ignorées
+        for segment in text.split("|"):
+            command = segment.split()[0] if segment.split() else ""
+            if command not in ("eval", "where"):
+                assert "'" not in segment, (name, segment.strip())
+
+
 def test_risk_feed_keeps_host_only_detections():
     # auditd, useradd, FIM : aucune adresse dans data.srcip, donc src nul.
     # Comme SOC-ALR-06 à 08, l'alimentation du risque se rabat sur l'agent
