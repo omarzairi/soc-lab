@@ -18,7 +18,7 @@
 
     - name: Exiger chaque agent attendu à l'état actif
       ansible.builtin.assert:
-        that: verify_agents.stdout is regex('Name: ' ~ item ~ ',.*Active')
+        that: "verify_agents.stdout is regex('Name: ' ~ item ~ ',.*Active')"
         fail_msg: "L'agent Wazuh « {{ item }} » n'est pas actif sur le manager."
       loop: "{{ groups['wazuh_agents'] | default([]) }}"
 
