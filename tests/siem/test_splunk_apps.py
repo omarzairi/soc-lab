@@ -96,6 +96,30 @@ def test_risk_feed_keeps_host_only_detections():
     assert 0 <= fallback < search.index("where isnotnull(src)")
 
 
+def test_suricata_rules_on_the_server_response_put_the_client_in_src():
+    # Une règle qui reconnaît la RÉPONSE du serveur voit un paquet émis par la
+    # victime : sans inversion, src serait la cible, et le risque comme la
+    # réponse viseraient la mauvaise machine.
+    rules = (REPO / "detections/suricata/local.rules").read_text(encoding="utf-8")
+    response = {
+        re.search(r"sid:(\d+);", rule).group(1)
+        for rule in rules.replace("\\\n", " ").splitlines()
+        if "sid:" in rule and re.search(r"\b(to_client|from_server)\b", rule)
+    }
+    # 1000009 vaut dans les deux sens : dans X8, le jeton part dans la réponse HTTP.
+    response.add("1000009")
+    props = stanzas(APPS / "TA-soc-lab/default/props.conf")["suricata:eve"]
+    for field, swapped, kept in (
+        ("src", "dest_ip", "src_ip"),
+        ("dest", "src_ip", "dest_ip"),
+        ("src_port", "dest_port", "src_port"),
+        ("dest_port", "src_port", "dest_port"),
+    ):
+        expression = re.search(rf"^EVAL-{field} = (.+)$", props, re.MULTILINE).group(1)
+        assert set(re.findall(r"\b\d{7}\b", expression)) == response, field
+        assert expression.replace(" ", "").endswith(f",{swapped},{kept})"), field
+
+
 def test_every_contract_sourcetype_has_props():
     props = stanzas(APPS / "TA-soc-lab/default/props.conf")
     assert not [st for st in SOURCETYPES if st not in props]

@@ -15,6 +15,10 @@ versionnées et commentées. Elles reposent sur les **champs normalisés** de
 | `severity` | 1→high, 2→medium, 3→low | medium | niveau ≥12 critical, ≥8 high, ≥5 medium | high si connexion/commande |
 | `agent` | hôte | hôte | `agent.name` | hôte |
 
+`src` est toujours l'attaquant : les SID Suricata 1000009 (jeton piège dans
+la réponse HTTP) et 1000012 (rafale de 404) reconnaissent la réponse du
+serveur, leurs adresses et ports sont donc inversés par `TA-soc-lab`.
+
 ## Alertes (au moins 4 exigées : 11 livrées)
 
 Planifiées **chaque minute** sur les 5 dernières minutes ; un résultat par

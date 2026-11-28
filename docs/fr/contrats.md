@@ -182,6 +182,10 @@ Une même recherche fonctionne sur toutes les sources grâce à ces champs
 | `vendor_product` | `suricata` | `zeek` | `wazuh` | `cowrie` |
 | `mitre_technique_id` | `alert.metadata.mitre_technique_id{}` | lookup | `rule.mitre.id{}` | lookup |
 
+`src` désigne toujours l'attaquant (le client) : pour les SID Suricata 1000009
+et 1000012, qui reconnaissent la réponse du serveur, `src`/`dest` et
+`src_port`/`dest_port` sont inversés par rapport au paquet.
+
 ### 8.4 Recherches enregistrées (application `soc_lab`)
 
 Noms **stables** (ASCII), utilisés comme déclencheurs par soc-responder, comme
