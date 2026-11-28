@@ -67,3 +67,15 @@ def test_rabbitmq_has_room_above_its_memory_watermark():
     # 256 Mo (≈ 102 Mo de seuil) le nœud bloque les publications de Celery.
     limit = services()["rabbitmq"]["mem_limit"]
     assert limit.endswith("m") and int(limit[:-1]) >= 512
+
+
+def test_nginx_healthcheck_waits_for_the_first_start_of_the_app():
+    # Sonde de l'image : curl --fail toutes les 5 s, sans délai de démarrage.
+    # Tant que l'application initialise la base, nginx répond 502 : sans délai,
+    # le conteneur devient « unhealthy » et « docker compose up --wait » échoue.
+    tasks = yaml.safe_load((ROLE / "tasks" / "main.yml").read_text(encoding="utf-8"))
+    compose = next(t for t in tasks if "community.docker.docker_compose_v2" in t)
+    start_period = services()["nginx"]["healthcheck"]["start_period"]
+    assert start_period.endswith("s")
+    assert int(start_period[:-1]) >= compose["community.docker.docker_compose_v2"]["wait_timeout"]
+    assert "test" not in services()["nginx"]["healthcheck"]

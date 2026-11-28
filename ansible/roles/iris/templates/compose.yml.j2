@@ -52,6 +52,12 @@ services:
       CERT_FILENAME: host-fullchain.crt
       KEY_FILENAME: host.key
     depends_on: [app]
+    # La sonde de l'image (curl --fail toutes les 5 s) échoue en 502 tant que
+    # l'application initialise la base : délai de démarrage pour que
+    # « docker compose up --wait » n'abandonne pas au premier lancement (seul
+    # ce champ est redéfini, la commande de la sonde reste celle de l'image).
+    healthcheck:
+      start_period: 600s
     # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux analyst-iris).
     ports:
       - "{{ lab_nics.socmgmt }}:443:443"
