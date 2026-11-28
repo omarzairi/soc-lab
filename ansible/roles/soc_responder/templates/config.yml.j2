@@ -6,12 +6,13 @@ allowed_sources: ["{{ lab_ips.splunk.socmgmt }}"]
 containment_mode: "{{ lab_settings.response_containment | default('dry-run') }}"
 block_ttl_s: {{ lab_settings.response_block_ttl_s | default(300) }}
 # Adresse attaquée (réseau surveillé) → agent Wazuh qui pose le blocage.
-agents:
-{% for host in groups['wazuh_agents'] | default([]) if 'monitored' in lab_ips[host] %}
-  "{{ lab_ips[host].monitored }}": {{ host }}
-{% endfor %}
+# Listes écrites en ligne : une liste vide reste « {} » / « [] », jamais nulle.
+agents: { {%- for host in groups['wazuh_agents'] | default([]) | sort if 'monitored' in lab_ips[host] %}"{{ lab_ips[host].monitored }}": "{{ host }}"{{ ", " if not loop.last else "" }}{% endfor -%} }
 protected_networks: ["{{ lab_networks.socmgmt.cidr }}", "{{ lab_networks.admin.cidr }}"]
-allowlist: []
+# Machines défendues du réseau surveillé (tout sauf l'attaquant) : jamais
+# bloquées automatiquement, une adresse usurpée par Kali couperait la cible.
+# L'endiguement d'une machine interne compromise reste une décision humaine.
+allowlist: [ {%- for host in lab_ips | sort if (lab_ips[host].monitored | default('')).split('.') | length == 4 and host not in (groups['attackers'] | default([])) %}"{{ lab_ips[host].monitored }}"{{ ", " if not loop.last else "" }}{% endfor -%} ]
 idempotency_window_s: 600
 misp_enabled: {{ (lab_lots.cti | default(false)) | lower }}
 ca_file: /etc/lab/pki/ca.crt
