@@ -24,19 +24,12 @@
     validate: nft -c -f %s
   when: "'attackers' in group_names"
 
-- name: Vérifier si la liste blanche est déjà chargée
-  ansible.builtin.command: nft list table inet lab_isolation
-  register: isolation_table
-  changed_when: false
-  failed_when: false
-  when: "'attackers' in group_names"
-
+# Toujours rechargée (le fichier supprime puis recrée sa table) : une
+# version modifiée du modèle est appliquée, et une table altérée réparée.
 - name: Charger la liste blanche de sortie de Kali
   ansible.builtin.command: nft -f {{ lab_etc_dir }}/isolation.nft
   changed_when: true
-  when:
-    - "'attackers' in group_names"
-    - isolation_table.rc != 0
+  when: "'attackers' in group_names"
 
 - name: Lire l'état de l'interface NAT
   ansible.builtin.command: cat /sys/class/net/{{ isolation_nat_iface }}/operstate

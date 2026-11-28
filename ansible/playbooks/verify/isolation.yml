@@ -60,6 +60,16 @@
       failed_when: false
       when: "'attackers' in group_names"
 
+    # NAT coupé ne suffit pas : sans la liste blanche (effacée par un
+    # rechargement de nftables), Kali pourrait joindre le réseau
+    # d'administration et l'hôte physique.
+    - name: Vérifier que la liste blanche de sortie de Kali est chargée
+      ansible.builtin.command: nft list table inet lab_isolation
+      register: isolation_allowlist
+      changed_when: false
+      failed_when: false
+      when: "'attackers' in group_names"
+
     # set_fact s'exécute sur le contrôleur : il fonctionne même quand la
     # machine est injoignable, et produit alors un résultat « non isolé ».
     - name: Consigner le résultat de la machine
@@ -69,7 +79,8 @@
           nat_down: "{{ (isolation_operstate.rc | default(1)) == 0 and (isolation_operstate.stdout | trim) == 'down' }}"
           default_route: "{{ (isolation_route.rc | default(1)) != 0 or (isolation_route.stdout | default('') | length > 0) }}"
           egress_blocked: >-
-            {{ (((isolation_tcp.rc | default(0)) != 0) and ((isolation_dns.rc | default(0)) != 0))
+            {{ (((isolation_tcp.rc | default(0)) != 0) and ((isolation_dns.rc | default(0)) != 0)
+                and ((isolation_allowlist.rc | default(1)) == 0))
                if 'attackers' in group_names else None }}
 
 - name: Rédaction de la preuve d'isolement
