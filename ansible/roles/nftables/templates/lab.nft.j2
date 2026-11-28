@@ -1,0 +1,101 @@
+#!/usr/sbin/nft -f
+# Géré par Ansible (rôle nftables) : ne pas modifier à la main.
+# Pare-feu de {{ inventory_hostname }}, généré depuis la matrice des flux de
+# config/lab.yml. Principe : tout est refusé en entrée sauf les flux listés.
+# Les règles portent sur les ADRESSES (source → adresse de cette machine sur
+# le réseau du flux), jamais sur les noms d'interface, qui changent selon la
+# distribution et l'hyperviseur.
+{#- Correspondance de protocole/ports, précédée d'une espace (vide si « any »). -#}
+{%- macro match_proto(r) -%}
+{%- if r.proto == 'icmp' -%}{{ ' meta l4proto icmp' }}
+{%- elif r.proto in ['tcp', 'udp'] and r.ports -%}{{ ' ' ~ r.proto ~ ' dport { ' ~ (r.ports | join(', ')) ~ ' }' }}
+{%- elif r.proto != 'any' -%}{{ ' meta l4proto ' ~ r.proto }}
+{%- endif -%}
+{%- endmacro -%}
+{#- Même chose sur la destination D'ORIGINE (avant la redirection de Docker). -#}
+{%- macro match_original_proto(r) -%}
+{%- if r.proto in ['tcp', 'udp'] and r.ports -%}{{ ' meta l4proto ' ~ r.proto ~ ' ct original proto-dst { ' ~ (r.ports | join(', ')) ~ ' }' }}
+{%- elif r.proto != 'any' -%}{{ ' meta l4proto ' ~ r.proto }}
+{%- endif -%}
+{%- endmacro %}
+
+
+# Remplacement atomique : la première ligne crée la table si elle n'existe pas,
+# la deuxième la supprime, la suite la recrée entièrement.
+table inet lab
+delete table inet lab
+
+table inet lab {
+{% if nftables_extra_prerouting_rules %}
+	# Redirections propres à cette machine (ex. leurre : port 22 → Cowrie).
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+{% for item in nftables_extra_prerouting_rules %}
+		# {{ item.comment }}
+		{{ item.rule }}
+{% endfor %}
+	}
+
+{% endif %}
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		# Trafic local et réponses aux connexions déjà établies.
+		iif "lo" accept comment "boucle locale"
+		ct state established,related accept comment "réponses"
+		ct state invalid drop comment "paquets incohérents"
+
+		# Renouvellement du bail DHCP de la carte NAT (réponse du serveur).
+		udp sport 67 udp dport 68 accept comment "DHCP"
+		# Découverte de voisins IPv6 (sans elle, le noyau multiplie les erreurs).
+		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept comment "IPv6 ND"
+{% if nftables_nat_cidr %}
+
+		# SSH de Vagrant par la carte NAT de provisionnement (vagrant ssh,
+		# provisionneurs). Disparaît de fait quand « lab isolate » coupe le NAT.
+		ip saddr {{ nftables_nat_cidr }} tcp dport 22 accept comment "Vagrant (NAT)"
+{% endif %}
+
+		# --- Flux autorisés par config/lab.yml ---
+{% for r in lab_firewall_rules %}
+		ip saddr {{ r.saddr }} ip daddr {{ lab_nics[r.net] }}{{ match_proto(r) }} accept comment "flux {{ r.flow }}"
+{% endfor %}
+{% if nftables_extra_input_rules %}
+
+		# --- Règles propres à cette machine ---
+{% for item in nftables_extra_input_rules %}
+		# {{ item.comment }}
+		{{ item.rule }}
+{% endfor %}
+{% endif %}
+{% if nftables_log_drops %}
+
+		# Trace des refus (débit limité) : utile au diagnostic et à l'analyse.
+		limit rate 10/minute burst 20 packets log prefix "lab-drop: " level info
+{% endif %}
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+{% if 'docker_hosts' in group_names %}
+
+		# Hôte de conteneurs : réponses, et trafic sortant des réseaux Docker
+		# (téléchargements pendant le provisionnement, échanges entre conteneurs).
+		ct state established,related accept comment "réponses"
+		iifname "docker0" accept comment "sortie des conteneurs"
+		iifname "br-*" accept comment "sortie des conteneurs (réseaux compose)"
+
+		# Ports publiés : Docker redirige (DNAT) vers le conteneur ; on n'accepte
+		# que les flux de lab.yml, identifiés par la destination D'ORIGINE.
+{% for r in lab_firewall_rules %}
+		ip saddr {{ r.saddr }} ct status dnat ct original ip daddr {{ lab_nics[r.net] }}{{ match_original_proto(r) }} accept comment "flux {{ r.flow }} (conteneur)"
+{% endfor %}
+{% endif %}
+	}
+
+	chain output {
+		# Sortie libre par défaut ; l'isolement de Kali ajoute sa propre table
+		# (inet lab_isolation) qui restreint la sortie au réseau surveillé.
+		type filter hook output priority filter; policy accept;
+	}
+}

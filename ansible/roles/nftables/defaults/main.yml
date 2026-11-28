@@ -1,0 +1,7 @@
+# Règles supplémentaires (liste de {comment, rule}) insérées telles quelles :
+# chaîne d'entrée, et chaîne « nat prerouting » (redirections du leurre).
+# Ne servent qu'aux cas qui ne s'expriment pas comme un flux de lab.yml.
+nftables_extra_input_rules: []
+nftables_extra_prerouting_rules: []
+# Journalise (avec un débit limité) les paquets refusés en entrée.
+nftables_log_drops: true

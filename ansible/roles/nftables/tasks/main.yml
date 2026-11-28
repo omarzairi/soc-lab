@@ -1,0 +1,54 @@
+# =============================================================================
+# Rôle nftables : application de la matrice des flux (config/lab.yml).
+# Chaque machine refuse tout en entrée sauf les flux qui lui sont destinés
+# (variable lab_firewall_rules, calculée par l'inventaire). Le rapport et le
+# pare-feu viennent donc de la même source.
+# Le rôle ne gère QUE la table « inet lab » : il ne vide jamais tout le jeu de
+# règles, pour ne pas détruire les tables de Docker ni celle de réponse
+# active (inet lab_block).
+# =============================================================================
+- name: Installer nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Lire le sous-réseau NAT noté par le rôle lab_network
+  ansible.builtin.slurp:
+    src: "{{ lab_etc_dir }}/nat_cidr"
+  register: nftables_nat_cidr_file
+  failed_when: false
+
+- name: Retenir le sous-réseau NAT (SSH de Vagrant)
+  ansible.builtin.set_fact:
+    nftables_nat_cidr: "{{ (nftables_nat_cidr_file.content | b64decode | trim) if nftables_nat_cidr_file.content is defined else '' }}"
+
+- name: Créer le dossier des fichiers de règles
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Remplacer /etc/nftables.conf (chargement des fichiers, sans tout vider)
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Générer et vérifier la table du laboratoire
+  ansible.builtin.template:
+    src: lab.nft.j2
+    dest: /etc/nftables.d/lab.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  notify: Charger la table du laboratoire
+
+- name: Charger les règles au démarrage
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true

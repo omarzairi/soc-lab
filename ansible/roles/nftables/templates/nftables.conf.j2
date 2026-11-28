@@ -1,0 +1,6 @@
+#!/usr/sbin/nft -f
+# Géré par Ansible (rôle nftables) : ne pas modifier à la main.
+# Pas de « flush ruleset » (contrairement au fichier par défaut) : Docker et
+# la réponse active Wazuh ajoutent leurs propres tables, qu'un rechargement
+# ne doit pas effacer. Chaque fichier ci-dessous remplace sa propre table.
+include "/etc/nftables.d/*.nft"
