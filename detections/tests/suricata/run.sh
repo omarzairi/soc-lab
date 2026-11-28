@@ -10,6 +10,8 @@
 #   sudo add-apt-repository -y ppa:oisf/suricata-8.0
 #   sudo apt-get update
 #   sudo apt-get install -y suricata
+#   python3 -m pip install jinja2 pyyaml   # facultatif : teste aussi la
+#                                          # configuration du rôle Ansible
 #
 # Usage : detections/tests/suricata/run.sh
 # Variables facultatives :
@@ -46,6 +48,13 @@ overrides=(
 echo "== Version de Suricata"
 "$suricata" -V
 
+# Configuration RÉELLE de la sonde (modèles du rôle Ansible rendus avec ses
+# valeurs par défaut) si jinja2 et PyYAML sont présents ; sinon, celle du
+# paquet (HOME_NET forcé ci-dessus).
+if python3 "$here/render_role_config.py" "$repo/ansible/roles/suricata" "$work"; then
+  conf="$work/suricata.yaml"
+  overrides+=(--set "threshold-file=$work/threshold.config")
+fi
 echo "== Configuration testée : $conf"
 
 echo "== suricata -T avec les règles locales"
