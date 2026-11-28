@@ -53,6 +53,9 @@ services:
     # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux analyst-iris).
     ports:
       - "{{ lab_nics.socmgmt }}:443:443"
+    # L'image tourne sous www-data : le groupe lab-pki (GID fixe) lui donne la
+    # lecture de la clé TLS (0640 root:lab-pki).
+    group_add: ["{{ lab_pki_gid }}"]
     volumes:
       - {{ lab_pki_host_fullchain }}:/www/certs/host-fullchain.crt:ro
       - {{ lab_pki_host_key }}:/www/certs/host.key:ro

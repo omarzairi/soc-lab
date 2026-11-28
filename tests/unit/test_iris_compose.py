@@ -52,3 +52,11 @@ def test_database_names_match_the_iris_env_model():
 def test_admin_role_differs_from_the_bootstrap_superuser():
     env = env_file()
     assert env["POSTGRES_ADMIN_USER"] not in ("", env["POSTGRES_USER"])
+
+
+def test_nginx_runs_as_www_data_and_can_read_the_tls_key():
+    # L'image iriswebapp_nginx tourne sous « USER www-data » et la clé
+    # montée est en 0640 root:lab-pki.
+    nginx = services()["nginx"]
+    assert "/etc/lab/pki/host.key:/www/certs/host.key:ro" in nginx["volumes"]
+    assert nginx["group_add"] == ["2900"]
