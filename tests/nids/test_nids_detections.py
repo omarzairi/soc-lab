@@ -205,3 +205,45 @@ def test_sqli_expression_matches_known_payloads(rules, rule_sid):
         assert expression.search(sample), f"non détecté : {sample}"
     for sample in SQLI_NEGATIVE:
         assert not expression.search(sample), f"faux positif : {sample}"
+
+
+# --- Scripts Zeek ------------------------------------------------------------
+
+ZEEK_SITE = DETECTIONS / "zeek" / "site"
+CONTRACT_NOTICES = {"Port_Scan", "SSH_Bruteforce", "HTTP_Attack_Tool", "SQL_Injection"}
+
+
+def zeek_notices() -> set[str]:
+    """Notices déclarées par le module SOCLab (main.zeek)."""
+    text = (ZEEK_SITE / "main.zeek").read_text(encoding="utf-8")
+    block = re.search(r"redef enum Notice::Type \+= \{(.*?)\};", text, re.S)
+    assert block, "déclaration des notices introuvable"
+    names = re.findall(r"^\s*([A-Za-z_]+),\s*$", block.group(1), re.M)
+    return {f"SOCLab::{name}" for name in names}
+
+
+def test_zeek_module_declares_contract_notices():
+    assert zeek_notices() == {f"SOCLab::{name}" for name in CONTRACT_NOTICES}
+
+
+def test_zeek_load_file_loads_every_script():
+    text = (ZEEK_SITE / "__load__.zeek").read_text(encoding="utf-8")
+    loaded = set(re.findall(r"^@load \./([\w-]+)$", text, re.M))
+    scripts = {path.stem for path in ZEEK_SITE.glob("*.zeek")} - {"__load__"}
+    assert loaded == scripts
+
+
+def test_zeek_intel_file_path_matches_contract():
+    text = (ZEEK_SITE / "intel.zeek").read_text(encoding="utf-8")
+    assert '"/opt/zeek/share/zeek/site/lab/intel/misp.intel"' in text
+
+
+def test_zeek_attack_csv_matches_notices():
+    rows = read_csv("zeek.csv")
+    ids = [row["detection_id"] for row in rows]
+    assert len(ids) == len(set(ids)), "detection_id en double dans zeek.csv"
+    assert zeek_notices() <= set(ids)
+    for row in rows:
+        assert row["source"] == "zeek"
+        assert re.fullmatch(r"T\d{4}(\.\d{3})?", row["technique_id"])
+        assert set(row["tactic"].split("|")) <= TACTICS
