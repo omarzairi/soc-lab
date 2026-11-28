@@ -66,7 +66,9 @@ def test_attack_fragment_matches_rule_mitre_ids():
     for name in ("wazuh.csv", "deception.csv"):
         path = REPO / "detections" / "attack" / name
         if path.exists():
-            rows += [r for r in csv.DictReader(path.open(encoding="utf-8")) if r["source"] == "wazuh"]
+            rows += [
+                r for r in csv.DictReader(path.open(encoding="utf-8")) if r["source"] == "wazuh"
+            ]
     by_id = {r["detection_id"]: r["technique_id"] for r in rows}
     for rule_id, rule in all_rules().items():
         assert by_id.get(rule_id) == rule.find("mitre/id").text, rule_id
