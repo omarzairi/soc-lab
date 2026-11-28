@@ -13,5 +13,9 @@ nftables_extra_prerouting_rules:
     rule: "ip daddr {{ lab_nics.monitored }} tcp dport 23 redirect to :2223"
 
 nftables_extra_input_rules:
-  - comment: "Trafic redirigé vers Cowrie, depuis Kali et la cible seulement (flux honeypot, lateral-decoy)"
-    rule: "ip saddr { {{ lab_ips.kali.monitored }}, {{ lab_ips.target.monitored }} } tcp dport { 2222, 2223 } ct status dnat accept"
+  # Mêmes ports que la matrice des flux (config/lab.yml) : Kali en SSH et
+  # Telnet (honeypot), la cible en SSH seulement (lateral-decoy).
+  - comment: "SSH et Telnet redirigés vers Cowrie depuis Kali (flux honeypot)"
+    rule: "ip saddr {{ lab_ips.kali.monitored }} tcp dport { 2222, 2223 } ct status dnat accept"
+  - comment: "SSH redirigé vers Cowrie depuis la cible (flux lateral-decoy)"
+    rule: "ip saddr {{ lab_ips.target.monitored }} tcp dport 2222 ct status dnat accept"
