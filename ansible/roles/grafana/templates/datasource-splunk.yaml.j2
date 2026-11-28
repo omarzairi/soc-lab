@@ -1,0 +1,22 @@
+# Géré par Ansible (rôle grafana) : source de données Splunk via Infinity.
+apiVersion: 1
+datasources:
+  - name: Splunk (API REST)
+    uid: splunk-infinity
+    type: {{ grafana_infinity_id }}
+    access: proxy
+    isDefault: true
+    url: {{ soc_splunk_api_url }}
+    jsonData:
+      # Jeton d'API du compte svc_grafana (rôle Splunk lab_readonly).
+      auth_method: bearerToken
+      # Seul Splunk peut être appelé par cette source de données.
+      allowedHosts:
+        - {{ soc_splunk_api_url }}
+      # TLS vérifié avec l'autorité du laboratoire (jamais « insecure »).
+      tlsAuthWithCACert: true
+      timeoutInSeconds: 60
+    secureJsonData:
+      bearerToken: "{{ grafana_splunk_token }}"
+      tlsCACert: |
+        {{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/pki/ca.crt') | indent(8) }}

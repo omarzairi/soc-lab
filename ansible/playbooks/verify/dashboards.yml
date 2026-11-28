@@ -1,0 +1,40 @@
+# Vérification du lot 5 : Grafana répond en HTTPS, la source Splunk fonctionne
+# (requête réelle de bout en bout) et les 6 tableaux de bord sont chargés.
+- name: Vérification de Grafana
+  hosts: grafana
+  become: false
+  gather_facts: false
+  tags: [dashboards]
+  vars:
+    verify_url: "https://{{ lab_nics.socmgmt }}:3000"
+    verify_uids: [soc-overview, soc-nids, soc-hids, soc-response, soc-coverage, soc-deception-cti]
+  tasks:
+    - name: Vérifier l'état de Grafana
+      ansible.builtin.uri:
+        url: "{{ verify_url }}/api/health"
+        ca_path: "{{ lab_pki_ca_cert }}"
+
+    - name: Tester la source de données Splunk (Infinity → API Splunk)
+      ansible.builtin.uri:
+        url: "{{ verify_url }}/api/datasources/uid/splunk-infinity/health"
+        user: admin
+        password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_ds
+      no_log: true
+
+    - name: Exiger une source de données opérationnelle
+      ansible.builtin.assert:
+        that: verify_ds.json.status | default('') == 'OK'
+        fail_msg: "Source Splunk en échec : {{ verify_ds.json.message | default('?') }}"
+
+    - name: Vérifier la présence de chaque tableau de bord
+      ansible.builtin.uri:
+        url: "{{ verify_url }}/api/dashboards/uid/{{ item }}"
+        user: admin
+        password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      loop: "{{ verify_uids }}"
+      no_log: true

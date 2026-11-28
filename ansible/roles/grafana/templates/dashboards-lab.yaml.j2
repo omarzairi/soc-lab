@@ -1,0 +1,10 @@
+# Géré par Ansible (rôle grafana) : tableaux de bord versionnés du dépôt.
+apiVersion: 1
+providers:
+  - name: soc-lab
+    folder: SOC
+    type: file
+    # Modifications dans l'interface non conservées : la source est le dépôt.
+    allowUiUpdates: false
+    options:
+      path: {{ grafana_dashboards_dir }}

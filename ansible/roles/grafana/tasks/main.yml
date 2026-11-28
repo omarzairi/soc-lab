@@ -1,0 +1,126 @@
+# =============================================================================
+# Rôle grafana : Grafana OSS 13 (lot 5) qui interroge Splunk par la source de
+# données Infinity (signée par Grafana Labs). La source Splunk officielle
+# exige Grafana Enterprise et le greffon communautaire est abandonné : Infinity
+# appelle directement l'API REST de Splunk (recherche « oneshot ») avec le
+# jeton du compte de service svc_grafana (lecture seule), en TLS vérifié.
+# =============================================================================
+- name: Créer le dossier des clés de dépôts apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Installer la clé du dépôt Grafana
+  ansible.builtin.get_url:
+    url: "{{ grafana_gpg_url }}"
+    dest: /etc/apt/keyrings/grafana.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Déclarer le dépôt Grafana
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types: [deb]
+    uris: ["{{ grafana_repo_url }}"]
+    suites: [stable]
+    components: [main]
+    signed_by: /etc/apt/keyrings/grafana.asc
+
+- name: Installer Grafana à la version épinglée
+  ansible.builtin.apt:
+    name: "grafana={{ grafana_version }}*"
+    update_cache: true
+    state: present
+
+- name: Bloquer les mises à jour de Grafana
+  ansible.builtin.dpkg_selections:
+    name: grafana
+    selection: hold
+
+- name: Autoriser Grafana à lire la clé du certificat
+  ansible.builtin.user:
+    name: grafana
+    groups: ["{{ lab_pki_group }}"]
+    append: true
+  notify: Redémarrer Grafana
+
+- name: Installer la source de données Infinity (version épinglée)
+  ansible.builtin.command: >-
+    grafana cli --pluginsDir /var/lib/grafana/plugins
+    plugins install {{ grafana_infinity_id }} {{ grafana_infinity_version }}
+  args:
+    creates: "/var/lib/grafana/plugins/{{ grafana_infinity_id }}"
+  notify: Redémarrer Grafana
+
+- name: Configurer Grafana (HTTPS, compte admin, aucune connexion vers Internet)
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: /etc/grafana/grafana.ini
+    owner: root
+    group: grafana
+    mode: "0640"
+  no_log: true
+  notify: Redémarrer Grafana
+
+- name: Lire le jeton Splunk de Grafana (émis par le rôle splunk)
+  ansible.builtin.set_fact:
+    grafana_splunk_token: "{{ lookup('ansible.builtin.file', soc_splunk_token_files.grafana) }}"
+  no_log: true
+
+- name: Déclarer la source de données Splunk (Infinity)
+  ansible.builtin.template:
+    src: datasource-splunk.yaml.j2
+    dest: /etc/grafana/provisioning/datasources/splunk.yaml
+    owner: root
+    group: grafana
+    mode: "0640"   # contient le jeton d'API
+  no_log: true
+  notify: Redémarrer Grafana
+
+- name: Déclarer le dossier des tableaux de bord versionnés
+  ansible.builtin.template:
+    src: dashboards-lab.yaml.j2
+    dest: /etc/grafana/provisioning/dashboards/lab.yaml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Redémarrer Grafana
+
+- name: Créer le dossier des tableaux de bord
+  ansible.builtin.file:
+    path: "{{ grafana_dashboards_dir }}"
+    state: directory
+    owner: grafana
+    group: grafana
+    mode: "0755"
+
+- name: Copier les tableaux de bord du dépôt (export L3)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ grafana_dashboards_dir }}/"
+    owner: grafana
+    group: grafana
+    mode: "0644"
+  loop: "{{ query('ansible.builtin.fileglob', lab_repo_dir ~ '/dashboards/grafana/*.json') }}"
+
+- name: Démarrer Grafana au démarrage
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    state: started
+    enabled: true
+
+- name: Appliquer la configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre que Grafana réponde
+  ansible.builtin.uri:
+    url: "{{ grafana_url }}/api/health"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 30
+  delay: 3
