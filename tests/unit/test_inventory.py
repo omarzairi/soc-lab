@@ -63,8 +63,10 @@ def test_inventory_exposes_ips_lots_and_networks(tmp_path):
     assert variables["lab_ips"]["splunk"] == {"admin": "192.168.99.130", "socmgmt": "192.168.20.30"}
     assert "decoy" not in variables["lab_ips"]
     assert variables["lab_lots"] == {"deception": False}
-    assert variables["lab_networks"]["socmgmt"] == {"cidr": "192.168.20.0/24",
-                                                    "host_ip": "192.168.20.1"}
+    assert variables["lab_networks"]["socmgmt"] == {
+        "cidr": "192.168.20.0/24",
+        "host_ip": "192.168.20.1",
+    }
 
 
 def test_inventory_rejects_invalid_config(tmp_path):
@@ -74,7 +76,8 @@ def test_inventory_rejects_invalid_config(tmp_path):
     (bad / "lab.yml").write_text(text.replace("192.168.20.30", "192.168.20.11"), encoding="utf-8")
     (bad / "artifacts.tsv").write_text((FIXTURE / "artifacts.tsv").read_text(encoding="utf-8"))
     env = {**os.environ, "LAB_CONFIG_DIR": str(bad), "LAB_PROVIDER_FILE": str(tmp_path / "none")}
-    result = subprocess.run([sys.executable, str(SCRIPT), "--list"], env=env,
-                            capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--list"], env=env, capture_output=True, text=True
+    )
     assert result.returncode == 1
     assert "192.168.20.11" in result.stderr

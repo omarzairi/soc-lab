@@ -35,8 +35,15 @@ def test_validate_rejects_ip_outside_cidr():
 def test_validate_rejects_unknown_flow_endpoint():
     data = real_data()
     data["flows"].append(
-        {"id": "x", "from": "nobody", "to": "splunk", "proto": "tcp", "ports": [1],
-         "net": "socmgmt", "lot": "siem"}
+        {
+            "id": "x",
+            "from": "nobody",
+            "to": "splunk",
+            "proto": "tcp",
+            "ports": [1],
+            "net": "socmgmt",
+            "lot": "siem",
+        }
     )
     errors = validate(from_dict(data))
     assert any("nobody" in e for e in errors)
@@ -77,7 +84,11 @@ def test_hosts_entries_skip_capture_nic():
 def test_load_artifacts_skips_comments():
     artifacts = load_artifacts(CONFIG / "artifacts.tsv")
     assert set(artifacts) == {
-        "ubuntu-vmware", "ubuntu-virtualbox", "kali-vmware", "kali-virtualbox",
-        "splunk-enterprise", "splunk-forwarder",
+        "ubuntu-vmware",
+        "ubuntu-virtualbox",
+        "kali-vmware",
+        "kali-virtualbox",
+        "splunk-enterprise",
+        "splunk-forwarder",
     }
     assert artifacts["splunk-enterprise"].algo == "sha512"

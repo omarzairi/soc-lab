@@ -19,3 +19,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tools"]
+
+[tool.ruff.lint.isort]
+# Paquets du dépôt (dossier tools/ ajouté au chemin Python par les tests et
+# l'inventaire) : triés comme du code local, après les bibliothèques tierces.
+known-first-party = ["labconfig"]
