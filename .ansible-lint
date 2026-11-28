@@ -12,3 +12,8 @@ exclude_paths:
 # Les collections sont installées par le contrôleur et la CI
 # (ansible/requirements.yml), pas par ansible-lint lui-même.
 offline: true
+
+# Lignes longues (recherches de secrets, expressions Jinja) : simple
+# avertissement, comme dans .yamllint.yml, pas une erreur bloquante.
+warn_list:
+  - yaml[line-length]
