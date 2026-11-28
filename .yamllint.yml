@@ -24,3 +24,7 @@ rules:
     forbid-implicit-octal: true
     forbid-explicit-octal: true
   document-start: disable
+  # Tableau des profils de config/lab.yml aligné en colonnes, pour la lecture.
+  colons:
+    ignore: |
+      config/lab.yml

@@ -7,3 +7,5 @@ collections:
     version: "2.2.2"
   - name: community.crypto      # autorité de certification du laboratoire (plan 3)
     version: "3.6.0"
+  - name: community.docker      # docker compose v2 (outils d'extension en conteneurs)
+    version: "5.4.1"
