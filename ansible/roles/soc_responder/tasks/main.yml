@@ -2,13 +2,35 @@
 # Rôle soc_responder : service de réponse automatisée (lot 7), construit sur
 # la VM depuis services/soc-responder, publié en HTTPS sur 8443 (socmgmt).
 # =============================================================================
-- name: Copier le code du service
-  ansible.builtin.copy:
-    src: "{{ lab_repo_dir }}/services/soc-responder/"
-    dest: /opt/soc-responder/
+# Sans les caches ni les tests de l'hôte : un « pytest » lancé dans
+# services/soc-responder ne doit pas déclencher une reconstruction de l'image.
+- name: Relever le code du service à copier (hors caches et tests)
+  ansible.builtin.set_fact:
+    soc_responder_files: >-
+      {{ query('community.general.filetree', lab_repo_dir ~ '/services/soc-responder',
+               exclude='^(__pycache__|\.pytest_cache|\.ruff_cache|\.venv|tests|.*\.pyc)$') }}
+
+- name: Créer les dossiers du code du service
+  ansible.builtin.file:
+    path: "/opt/soc-responder/{{ item.path }}"
+    state: directory
     owner: root
     group: root
-    mode: u=rwX,g=rX,o=rX
+    mode: "0755"
+  loop: "{{ [{'path': ''}] + soc_responder_files | selectattr('state', 'eq', 'directory') | list }}"
+  loop_control:
+    label: "/opt/soc-responder/{{ item.path }}"
+
+- name: Copier le code du service
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/opt/soc-responder/{{ item.path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ soc_responder_files | selectattr('state', 'eq', 'file') | list }}"
+  loop_control:
+    label: "{{ item.path }}"
   notify: Reconstruire soc-responder
 
 - name: Lire les jetons d'API (Splunk) émis sur le contrôleur
