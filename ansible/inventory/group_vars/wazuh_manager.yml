@@ -1,0 +1,5 @@
+# Le manager Wazuh transmet ses alertes à Splunk (contrat § 8.2).
+splunk_uf_monitors:
+  - { path: /var/ossec/logs/alerts/alerts.json, index: hids_wazuh, sourcetype: "wazuh:alerts" }
+# alerts.json appartient au groupe « wazuh » : le forwarder doit en faire partie.
+splunk_uf_extra_groups: [wazuh]

@@ -1,0 +1,38 @@
+<!--
+  Réglages du laboratoire, ajoutés APRÈS la configuration du paquet (Wazuh
+  fusionne les sections <ossec_config> ; celles-ci complètent les défauts).
+-->
+<ossec_config>
+  <!-- Intégrité des fichiers (cahier 3.2) : en temps réel sur les zones
+       sensibles, avec le contenu des modifications quand c'est utile à
+       l'analyste (report_changes). -->
+  <syscheck>
+{% for dir in wazuh_agent_fim_directories %}
+    <directories realtime="yes" check_all="yes"{{ ' report_changes="yes"' if dir.report_changes else '' }}>{{ dir.path }}</directories>
+{% endfor %}
+  </syscheck>
+
+  <!-- Journaux collectés (seulement ceux que le paquet ne déclare pas déjà). -->
+{% for lf in wazuh_agent_localfiles + wazuh_agent_localfiles_extra %}
+{% if lf.location not in wazuh_agent_existing_locations %}
+  <localfile>
+    <log_format>{{ lf.log_format }}</log_format>
+    <location>{{ lf.location }}</location>
+  </localfile>
+{% endif %}
+{% endfor %}
+
+  <!-- Conformité (cahier 3.2) : politique CIS Ubuntu 24.04 fournie par Wazuh,
+       évaluée au démarrage puis toutes les 12 h. -->
+  <sca>
+    <enabled>yes</enabled>
+    <scan_on_start>yes</scan_on_start>
+    <interval>12h</interval>
+  </sca>
+
+  <!-- Réponse active autorisée : le manager (lot 3.4) et soc-responder (lot 7,
+       script lab-block) peuvent faire bloquer une adresse par cet agent. -->
+  <active-response>
+    <disabled>no</disabled>
+  </active-response>
+</ossec_config>

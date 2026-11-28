@@ -1,0 +1,29 @@
+wazuh_agent_version: "{{ lab_versions.wazuh }}-1"
+wazuh_agent_repo_url: https://packages.wazuh.com/4.x/apt/
+wazuh_agent_gpg_url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+# Nom DNS du manager (/etc/hosts, réseau de gestion SOC).
+wazuh_agent_manager: wazuh.socmgmt
+
+# Journaux surveillés (ajoutés seulement s'ils ne sont pas déjà déclarés par
+# la configuration du paquet, pour éviter une double collecte).
+wazuh_agent_localfiles:
+  - { location: /var/log/auth.log, log_format: syslog }
+  - { location: /var/log/apache2/access.log, log_format: apache }
+  - { location: /var/log/apache2/error.log, log_format: apache }
+  - { location: /var/log/audit/audit.log, log_format: audit }
+# Journaux propres à un groupe de machines (ex. Cowrie sur le leurre,
+# défini dans group_vars/decoys.yml).
+wazuh_agent_localfiles_extra: []
+
+# Surveillance d'intégrité EN TEMPS RÉEL (cahier 3.2) : configuration système,
+# site web, clés SSH (persistance).
+wazuh_agent_fim_directories:
+  - { path: /etc, report_changes: true }
+  - { path: /var/www, report_changes: true }
+  - { path: /root/.ssh, report_changes: false }
+  - { path: /home/*/.ssh, report_changes: false }
+
+# Réseaux jamais bloqués par lab-block (gestion SOC et administration).
+wazuh_agent_protected_networks:
+  - "{{ lab_networks.socmgmt.cidr }}"
+  - "{{ lab_networks.admin.cidr }}"
