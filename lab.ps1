@@ -52,6 +52,7 @@ Attaques et rapports (cahier § 4.7 : isolement vérifié + instantané d'abord)
 Accès :
   creds                  adresses et identifiants des interfaces web
   trust                  fait confiance à l'AC du laboratoire (navigateur)
+  untrust                retire cette confiance (fin du projet, PC prêté)
 
 Options : --artifacts <fichier.tsv>  (par défaut config\artifacts.tsv)
 '@
@@ -153,6 +154,7 @@ switch ($Command) {
     'report' { exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('--report')) }
     'creds' { Show-LabCredential -RepoRoot $RepoRoot }
     'trust' { exit (Install-LabTrust -RepoRoot $RepoRoot) }
+    'untrust' { exit (Uninstall-LabTrust -RepoRoot $RepoRoot) }
     default { Show-Usage; if ($Command) { exit 2 } }
 }
 exit 0

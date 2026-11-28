@@ -51,6 +51,14 @@ if (Get-Service VagrantVMware -ErrorAction SilentlyContinue) {
 $acl = (Get-Acl $key).Access | Where-Object { $_.AccessControlType -eq 'Allow' }
 $others = @($acl | Where-Object { $_.IdentityReference -notmatch [regex]::Escape($env:USERNAME) -and $_.IdentityReference -notmatch 'SYSTEM|Administrat' })
 Assert-That ($others.Count -eq 0) 'la clé privée est réservée à l''utilisateur'
+# (d bis) Les secrets (mots de passe, jetons, clé de l'AC, écrits par le
+#     contrôleur dans .lab\secrets) n'héritent pas des droits du dossier du
+#     dépôt : réservés à l'utilisateur courant et à SYSTEM.
+$secrets = Join-Path $copy '.lab\secrets'
+$secretsAcl = if (Test-Path $secrets) { Get-Acl $secrets } else { $null }
+Assert-That ($null -ne $secretsAcl -and $secretsAcl.AreAccessRulesProtected) 'les secrets n''héritent pas des droits du dépôt'
+$secretOthers = if ($secretsAcl) { @($secretsAcl.Access | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -notmatch [regex]::Escape($env:USERNAME) -and $_.IdentityReference -notmatch 'SYSTEM' }) } else { @('absent') }
+Assert-That ($secretOthers.Count -eq 0) 'les secrets sont réservés à l''utilisateur'
 
 # (e) « up » refuse de démarrer si le magasin d'artefacts est incomplet,
 #     avec un message clair, sans appeler Vagrant.

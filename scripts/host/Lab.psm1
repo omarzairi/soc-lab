@@ -110,6 +110,15 @@ function Protect-LabPrivateKey {
     }
 }
 
+function Protect-LabSecretDir {
+    <# Dossier des secrets : utilisateur courant et SYSTEM seulement, hérité par son contenu. #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$Path)
+    if ($PSCmdlet.ShouldProcess($Path, 'restreindre les droits')) {
+        & icacls.exe $Path /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' | Out-Null
+    }
+}
+
 function Initialize-LabState {
     <# Crée .lab\ : clé SSH (SEULEMENT si absente) et fournisseur détecté. #>
     [CmdletBinding(SupportsShouldProcess)]
@@ -128,6 +137,13 @@ function Initialize-LabState {
         Write-Host '  CRÉÉ      clé SSH du laboratoire'
     }
     Protect-LabPrivateKey -Path $key
+
+    # Secrets écrits par le contrôleur (mots de passe, jetons, clé de l'AC) :
+    # sans cette restriction, ils hériteraient des droits du dossier du dépôt
+    # (souvent lisible par tous les utilisateurs authentifiés sur D:).
+    $secrets = Join-Path $state 'secrets'
+    New-Item -ItemType Directory -Force -Path $secrets | Out-Null
+    Protect-LabSecretDir -Path $secrets
 
     $provider = if (Get-Service VagrantVMware -ErrorAction SilentlyContinue) { 'vmware_desktop' }
                 elseif (Get-Command VBoxManage -ErrorAction SilentlyContinue) { 'virtualbox' }
@@ -367,6 +383,29 @@ function Install-LabTrust {
     return 0
 }
 
+function Uninstall-LabTrust {
+    <# « lab untrust » : retire l'AC du laboratoire des autorités racines de l'utilisateur (fin du projet). #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    $ca = Join-Path (Get-LabStateDir $RepoRoot) 'secrets\pki\ca.crt'
+    # Par empreinte si le certificat est encore là, sinon par nom (AC recréée, dépôt supprimé…).
+    $found = if (Test-Path $ca) {
+        $thumb = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 $ca).Thumbprint
+        @(Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Thumbprint -eq $thumb })
+    } else {
+        @(Get-ChildItem Cert:\CurrentUser\Root | Where-Object { $_.Subject -like '*AC du laboratoire SOC ENICarthage*' })
+    }
+    if ($found.Count -eq 0) { Write-Host 'AC du laboratoire absente du magasin : rien à retirer.'; return 0 }
+    foreach ($cert in $found) {
+        if ($PSCmdlet.ShouldProcess($cert.Subject, 'retirer des autorités racines de l''utilisateur')) {
+            Remove-Item -Path "Cert:\CurrentUser\Root\$($cert.Thumbprint)"
+        }
+    }
+    Write-Host "AC du laboratoire retirée ($($found.Count) certificat(s))."
+    return 0
+}
+
 Export-ModuleMember -Function Set-LabDefaultEnvironment, Test-LabPrerequisite, Initialize-LabState,
     Invoke-LabInit, Invoke-LabVagrant, Invoke-LabUp, Invoke-LabRemote, Get-LabProvider,
-    Get-LabActiveVm, Get-LabRunningVm, Invoke-LabAttack, Show-LabCredential, Install-LabTrust
+    Get-LabActiveVm, Get-LabRunningVm, Invoke-LabAttack, Show-LabCredential, Install-LabTrust,
+    Uninstall-LabTrust

@@ -161,6 +161,7 @@ installer le laboratoire sur un autre PC sans tout retélécharger.
 | `lab report` | régénère le registre des tests (L4) et la couche ATT&CK |
 | `lab snapshot <nom>` / `lab restore <nom>` | instantanés de toutes les VMs |
 | `lab creds` / `lab trust` | identifiants des interfaces ; faire confiance à l'AC du labo dans le navigateur |
+| `lab untrust` | retirer cette AC du magasin de l'utilisateur (fin du projet, PC prêté) : sa clé privée reste dans `.lab\secrets` |
 | `lab status` / `lab halt` / `lab destroy` | état, arrêt, suppression |
 
 ---
