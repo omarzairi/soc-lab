@@ -57,18 +57,18 @@ class Fakes:
 
 
 def settings(**overrides) -> Settings:
-    base = dict(
-        webhook_token="T" * 40,
-        admin_token="A" * 40,
-        allowed_sources=["testclient"],
-        containment_mode="dry-run",
-        block_ttl_s=300,
-        agents={"192.168.10.20": "target"},
-        protected_networks=["192.168.20.0/24", "192.168.99.0/24"],
-        allowlist=[],
-        idempotency_window_s=600,
-        misp_enabled=False,
-    )
+    base = {
+        "webhook_token": "T" * 40,
+        "admin_token": "A" * 40,
+        "allowed_sources": ["testclient"],
+        "containment_mode": "dry-run",
+        "block_ttl_s": 300,
+        "agents": {"192.168.10.20": "target"},
+        "protected_networks": ["192.168.20.0/24", "192.168.99.0/24"],
+        "allowlist": [],
+        "idempotency_window_s": 600,
+        "misp_enabled": False,
+    }
     base.update(overrides)
     return Settings(**base)
 
