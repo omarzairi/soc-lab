@@ -1,0 +1,93 @@
+- name: Vérifier que le paquet est dans le magasin d'artefacts (contrôleur)
+  ansible.builtin.stat:
+    path: "{{ lab_store_dir }}/{{ splunk_artifact.relpath }}"
+    get_checksum: false
+  register: splunk_store_pkg
+  delegate_to: localhost
+  become: false
+
+- name: Exiger le paquet Splunk
+  ansible.builtin.assert:
+    that: splunk_store_pkg.stat.exists
+    fail_msg: >-
+      Paquet Splunk absent du magasin ({{ splunk_artifact.relpath }}) :
+      lancer « lab store fetch » sur l'hôte, puis relancer le provisionnement.
+
+- name: Lire la version installée de Splunk
+  ansible.builtin.command: dpkg-query -W -f=${Version} splunk
+  register: splunk_installed
+  changed_when: false
+  failed_when: false
+
+- name: Installer le paquet s'il manque ou n'est pas à la version épinglée
+  when: splunk_installed.rc != 0 or splunk_artifact.version not in splunk_installed.stdout
+  block:
+    - name: Copier le paquet depuis le magasin
+      ansible.builtin.copy:
+        src: "{{ lab_store_dir }}/{{ splunk_artifact.relpath }}"
+        dest: /var/tmp/splunk.deb
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Vérifier l'empreinte du paquet (SHA-512 épinglée dans artifacts.tsv)
+      ansible.builtin.stat:
+        path: /var/tmp/splunk.deb
+        checksum_algorithm: "{{ splunk_artifact.algo }}"
+      register: splunk_pkg
+
+    - name: Refuser un paquet altéré ou incomplet
+      ansible.builtin.assert:
+        that: splunk_pkg.stat.checksum == splunk_artifact.checksum
+        fail_msg: "Empreinte du paquet Splunk incorrecte : relancer « lab store verify » sur l'hôte."
+
+    - name: Installer Splunk Enterprise
+      ansible.builtin.apt:
+        deb: /var/tmp/splunk.deb
+
+    - name: Noter la date d'installation (fin de la licence d'essai à J+60)
+      ansible.builtin.copy:
+        content: "{{ now(utc=true).strftime('%Y-%m-%d') }}\n"
+        dest: "{{ lab_etc_dir }}/splunk-install-date"
+        owner: root
+        group: root
+        mode: "0644"
+
+  always:
+    - name: Supprimer le paquet copié
+      ansible.builtin.file:
+        path: /var/tmp/splunk.deb
+        state: absent
+
+- name: Autoriser Splunk à lire les certificats du laboratoire
+  ansible.builtin.user:
+    name: splunk
+    groups: ["{{ lab_pki_group }}"]
+    append: true
+
+- name: Définir le compte administrateur initial (lu au premier démarrage)
+  ansible.builtin.template:
+    src: user-seed.conf.j2
+    dest: "{{ splunk_home }}/etc/system/local/user-seed.conf"
+    owner: splunk
+    group: splunk
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Installer la licence Developer si l'équipe l'a déposée dans .lab/splunk.lic
+  ansible.builtin.copy:
+    src: "{{ lab_state_dir }}/splunk.lic"
+    dest: "{{ splunk_home }}/etc/licenses/enterprise/lab-developer.lic"
+    owner: splunk
+    group: splunk
+    mode: "0600"
+  when: lookup('ansible.builtin.fileglob', lab_state_dir ~ '/splunk.lic') | length > 0
+  notify: Redémarrer Splunk
+
+- name: Activer le démarrage par systemd (accepte la licence, utilisateur splunk)
+  ansible.builtin.command: >-
+    {{ splunk_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunk
+    --accept-license --answer-yes --no-prompt
+  args:
+    creates: /etc/systemd/system/Splunkd.service

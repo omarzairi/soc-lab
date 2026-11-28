@@ -1,0 +1,11 @@
+# Géré par Ansible (rôle splunk) : réception des forwarders (cahier 4.1).
+# Port 9997 en TLS MUTUEL : l'indexeur prouve son identité au forwarder, et
+# n'accepte que des forwarders munis d'un certificat de l'ICP du laboratoire.
+[splunktcp-ssl:9997]
+disabled = 0
+connection_host = ip
+
+[SSL]
+serverCert = {{ lab_pki_host_pem }}
+requireClientCert = true
+sslVersions = tls1.2

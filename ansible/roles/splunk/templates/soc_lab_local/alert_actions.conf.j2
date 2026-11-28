@@ -1,0 +1,5 @@
+# Géré par Ansible (rôle splunk) : NE PAS VERSIONNER (jeton secret).
+# Adresse du webhook de soc-responder (lot 7), jeton dans le chemin.
+[soc_responder]
+param.url = {{ soc_responder_url }}/hooks/{{ soar_webhook_token }}
+param.ca_file = {{ lab_pki_ca_cert }}

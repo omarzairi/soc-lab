@@ -1,0 +1,4 @@
+- name: Redémarrer Splunk
+  ansible.builtin.systemd_service:
+    name: Splunkd
+    state: restarted

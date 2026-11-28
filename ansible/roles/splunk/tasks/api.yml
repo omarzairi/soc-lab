@@ -1,0 +1,100 @@
+# Comptes de service : chaque client (Grafana, lanceur purple, soc-responder)
+# a son propre compte et son propre jeton, pour pouvoir révoquer l'un sans
+# toucher aux autres et lire dans le journal d'audit qui a fait quoi.
+- name: Activer l'authentification par jeton
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/admin/token-auth/tokens_auth?output_mode=json"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      disabled: "false"
+    user: admin
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+  changed_when: false   # réglage idempotent côté Splunk
+  no_log: true
+
+- name: Chercher les comptes de service existants
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/authentication/users/{{ item.user }}?output_mode=json"
+    user: admin
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [200, 404]
+  loop: "{{ splunk_service_accounts }}"
+  register: splunk_users
+  no_log: true
+
+- name: Créer les comptes de service manquants
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/authentication/users?output_mode=json"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      name: "{{ item.item.user }}"
+      password: "{{ item.item.password }}"
+      roles: "{{ item.item.role }}"
+    user: admin
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [201]
+  loop: "{{ splunk_users.results }}"
+  when: item.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Lire les jetons déjà émis (fichiers du contrôleur)
+  ansible.builtin.slurp:
+    src: "{{ soc_splunk_token_files[item.token] }}"
+  loop: "{{ splunk_service_accounts }}"
+  register: splunk_token_files_content
+  delegate_to: localhost
+  become: false
+  failed_when: false
+  no_log: true
+
+- name: Vérifier que chaque jeton est encore accepté par Splunk
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/authentication/current-context?output_mode=json"
+    headers:
+      Authorization: "Bearer {{ item.content | default('') | b64decode | trim }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [200, 401]
+  loop: "{{ splunk_token_files_content.results }}"
+  when: item.content is defined
+  register: splunk_token_check
+  no_log: true
+
+- name: Émettre un jeton pour chaque compte qui n'en a pas de valide
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/authorization/tokens?output_mode=json"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      name: "{{ item.0.user }}"
+      audience: "{{ item.0.token }}"
+      expires_on: "{{ splunk_token_lifetime }}"
+    user: admin
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [200, 201]
+  loop: "{{ splunk_service_accounts | zip(splunk_token_check.results) | list }}"
+  when: item.1.skipped | default(false) or item.1.status | default(401) != 200
+  register: splunk_new_tokens
+  changed_when: true
+  no_log: true
+
+- name: Enregistrer les nouveaux jetons sur le contrôleur (hors Git, 0600)
+  ansible.builtin.copy:
+    content: "{{ item.json.entry[0].content.token }}\n"
+    dest: "{{ soc_splunk_token_files[item.item.0.token] }}"
+    mode: "0600"
+  loop: "{{ splunk_new_tokens.results }}"
+  when: item.json is defined
+  delegate_to: localhost
+  become: false
+  no_log: true
