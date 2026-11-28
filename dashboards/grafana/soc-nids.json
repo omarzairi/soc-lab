@@ -1,0 +1,575 @@
+{
+  "uid": "soc-nids",
+  "title": "SOC - Détection réseau (NIDS)",
+  "description": "Suricata (signatures) et Zeek (métadonnées) sur le trafic du réseau surveillé.",
+  "tags": [
+    "soc-lab"
+  ],
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "src",
+        "label": "Adresse source",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "severity",
+        "label": "Sévérité",
+        "query": "*,low,medium,high,critical",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "*",
+            "value": "*",
+            "selected": true
+          },
+          {
+            "text": "low",
+            "value": "low",
+            "selected": false
+          },
+          {
+            "text": "medium",
+            "value": "medium",
+            "selected": false
+          },
+          {
+            "text": "high",
+            "value": "high",
+            "selected": false
+          },
+          {
+            "text": "critical",
+            "value": "critical",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "textbox",
+        "name": "agent",
+        "label": "Machine (agent)",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Alertes Suricata par sévérité",
+      "description": "Alertes de signature dans le temps, par sévérité.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert src=\"$src\" severity=\"$severity\" agent=\"$agent\" | timechart span=1m count by severity"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "high",
+              "text": "high",
+              "type": "number"
+            },
+            {
+              "selector": "medium",
+              "text": "medium",
+              "type": "number"
+            },
+            {
+              "selector": "low",
+              "text": "low",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1
+    },
+    {
+      "type": "barchart",
+      "title": "Top signatures Suricata",
+      "description": "Règles qui se déclenchent le plus (règles du laboratoire SID 1000001+ et ET Open).",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_suricata event_type=alert src=\"$src\" severity=\"$severity\" agent=\"$agent\" | top limit=10 signature | fields signature count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "signature",
+              "text": "signature",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "id": 2
+    },
+    {
+      "type": "piechart",
+      "title": "Connexions par service (Zeek)",
+      "description": "Services contactés d'après conn.log : un service inhabituel saute aux yeux.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek sourcetype=zeek:conn src=\"$src\" | stats count by service"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "service",
+              "text": "service",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 3
+    },
+    {
+      "type": "table",
+      "title": "Notices Zeek",
+      "description": "Détections comportementales de Zeek (scan, brute force, injection SQL, outils).",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek sourcetype=zeek:notice src=\"$src\" | stats count latest(_time) as derniere by note src dest | sort - count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "note",
+              "text": "Notice",
+              "type": "string"
+            },
+            {
+              "selector": "src",
+              "text": "Source",
+              "type": "string"
+            },
+            {
+              "selector": "dest",
+              "text": "Destination",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "Domaines DNS demandés",
+      "description": "Domaines les plus résolus (dns.log) : repérer un domaine de commande et contrôle.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek sourcetype=zeek:dns src=\"$src\" | top limit=15 query | fields query count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "query",
+              "text": "Domaine",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 5
+    },
+    {
+      "type": "table",
+      "title": "User-Agents HTTP",
+      "description": "Clients HTTP vus par Zeek : sqlmap, Nikto ou Hydra s'y annoncent souvent.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=nids_zeek sourcetype=zeek:http src=\"$src\" | stats count dc(dest) as serveurs by user_agent | sort - count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "user_agent",
+              "text": "User-Agent",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            },
+            {
+              "selector": "serveurs",
+              "text": "Serveurs",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 6
+    }
+  ]
+}

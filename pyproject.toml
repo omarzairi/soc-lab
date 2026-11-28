@@ -20,6 +20,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 # Les tests comparent des lignes de configuration complètes (règles nftables,
 # lignes de tableau) : les couper rendrait les attendus illisibles.
 "tests/**" = ["E501"]
+# Définitions de panneaux : une ligne = un panneau (titre, description, SPL).
+"dashboards/grafana/build.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
