@@ -40,6 +40,10 @@
     # une fois la branche principale avancée.
     version: "{{ target_web_dvwa_version }}"
     force: false
+  register: target_web_dvwa_clone
+  until: target_web_dvwa_clone is succeeded
+  retries: 3
+  delay: 10
 
 - name: Configurer DVWA (base dédiée, niveau de sécurité « low »)
   ansible.builtin.template:
@@ -99,6 +103,13 @@
           Cookie: "{{ target_web_setup_page.cookies_string }}"
         status_code: [200, 302]
       changed_when: true
+
+    # setup.php redirige (302) même en cas d'échec : la table doit exister.
+    - name: Vérifier que l'installation a créé les tables de DVWA
+      ansible.builtin.command: mysql -N -e "SHOW TABLES FROM {{ target_web_dvwa_db }} LIKE 'users'"
+      register: target_web_tables_after
+      changed_when: false
+      failed_when: target_web_tables_after.stdout | length == 0
 
 - name: Créer le compte VOLONTAIREMENT faible (scénarios S2 et S4)
   ansible.builtin.user:
