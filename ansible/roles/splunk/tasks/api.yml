@@ -1,6 +1,23 @@
 # Comptes de service : chaque client (Grafana, lanceur purple, soc-responder)
 # a son propre compte et son propre jeton, pour pouvoir révoquer l'un sans
 # toucher aux autres et lire dans le journal d'audit qui a fait quoi.
+
+# Splunk stocke les jetons dans une collection du KV store. Juste après un
+# (re)démarrage, splunkd répond déjà alors que le KV store s'initialise
+# encore : vérifier ou émettre un jeton échouerait.
+- name: Attendre que le KV store soit prêt (stockage des jetons)
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/kvstore/status?output_mode=json"
+    user: admin
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+  register: splunk_kvstore
+  until: splunk_kvstore.json.entry[0].content.current.status | default('') == 'ready'
+  retries: 60
+  delay: 10
+  no_log: true
+
 - name: Activer l'authentification par jeton
   ansible.builtin.uri:
     url: "{{ splunk_api_url }}/services/admin/token-auth/tokens_auth?output_mode=json"
