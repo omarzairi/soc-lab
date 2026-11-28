@@ -1,0 +1,36 @@
+# =============================================================================
+# Rôle docker : moteur de conteneurs des outils d'extension livrés
+# officiellement en conteneurs (DFIR-IRIS, MISP, Cowrie, soc-responder).
+# Paquets de la distribution Ubuntu (docker.io, docker-compose-v2) plutôt que
+# le dépôt de Docker : versions stables, maintenues avec le système, sans
+# dépôt tiers à épingler.
+# =============================================================================
+- name: Installer Docker et le greffon compose
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Créer le dossier de configuration de Docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configurer le démon Docker
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Docker
+
+- name: Démarrer Docker au démarrage
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
