@@ -21,6 +21,7 @@ CAPTURE = "capture"
 ALL = "all"
 HOST = "host"
 PROTOCOLS = {"tcp", "udp", "icmp", "any"}
+CONTAINMENT_MODES = {"enabled", "dry-run"}
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class LabConfig:
     flows: list[Flow]
     profile: str
     profiles: dict[str, dict] = field(default_factory=dict)
+    settings: dict = field(default_factory=dict)
 
     def lot_enabled(self, lot: str) -> bool:
         """Les lots du socle (absents de « lots ») sont toujours actifs."""
@@ -121,6 +123,7 @@ def from_dict(data: dict, profile: str = "lite") -> LabConfig:
         flows=flows,
         profile=profile,
         profiles=profiles,
+        settings=dict(data.get("settings") or {}),
     )
 
 
@@ -192,6 +195,11 @@ def validate(cfg: LabConfig) -> list[str]:
             errors.append(f"flux « {flow.id} » : protocole inconnu « {flow.proto} »")
         for unknown in sorted(_endpoint_names(cfg, flow.src) | _endpoint_names(cfg, flow.dst)):
             errors.append(f"flux « {flow.id} » : extrémité inconnue « {unknown} »")
+    mode = cfg.settings.get("response_containment", "dry-run")
+    if mode not in CONTAINMENT_MODES:
+        errors.append(
+            f"settings.response_containment : « {mode} » inconnu (enabled ou dry-run attendu)"
+        )
     return errors
 
 

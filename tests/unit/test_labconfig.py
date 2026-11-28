@@ -92,3 +92,10 @@ def test_load_artifacts_skips_comments():
         "splunk-forwarder",
     }
     assert artifacts["splunk-enterprise"].algo == "sha512"
+
+
+def test_validate_rejects_unknown_containment_mode():
+    data = real_data()
+    data["settings"]["response_containment"] = "maybe"
+    errors = validate(from_dict(data))
+    assert any("response_containment" in e for e in errors)
