@@ -1,1 +1,1 @@
-index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="PATH" (data.audit.file.name IN ("/etc/cron*", "/var/spool/cron/*"))
+index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="SYSCALL" (data.audit.file.name IN ("/etc/cron*", "/var/spool/cron/*"))

@@ -14,7 +14,9 @@ logsource:
   service: auditd
 detection:
   selection:
-    type: EXECVE
+    # Événement regroupé par Wazuh : audit.type est celui du premier
+    # enregistrement (SYSCALL), les arguments viennent de l'enregistrement EXECVE.
+    type: SYSCALL
     a0: [wget, curl]
     a2|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
   condition: selection

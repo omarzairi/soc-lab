@@ -14,7 +14,9 @@ logsource:
   service: auditd
 detection:
   selection:
-    type: PATH
+    # Événement regroupé par Wazuh : audit.type est celui du premier
+    # enregistrement (SYSCALL), le chemin vient de l'enregistrement PATH.
+    type: SYSCALL
     name|startswith: ['/etc/cron', '/var/spool/cron/']
   condition: selection
 level: medium
