@@ -1,0 +1,12 @@
+- name: Appliquer netplan
+  ansible.builtin.command: netplan apply
+  changed_when: true
+
+- name: Activer le profil NetworkManager
+  ansible.builtin.shell: |
+    set -e
+    nmcli connection reload
+    nmcli connection up lab-{{ lab_network_ifname }}
+  args:
+    executable: /bin/bash
+  changed_when: true

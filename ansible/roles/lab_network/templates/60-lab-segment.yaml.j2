@@ -1,0 +1,21 @@
+# Géré par Ansible (rôle lab_network) : ne pas modifier à la main.
+network:
+  version: 2
+  ethernets:
+    {{ lab_network_ifname }}:
+      match:
+        macaddress: "{{ lab_network_mac }}"
+      set-name: {{ lab_network_ifname }}
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      link-local: []
+{% if lab_network_kind == 'monitored' %}
+      # Adresse fixe sur le réseau surveillé, SANS passerelle : ce réseau
+      # n'a aucune sortie (exigence d'isolement du cahier).
+      addresses: [{{ lab_network_address }}]
+{% else %}
+      # Carte d'écoute de la sonde : aucune adresse IP, elle ne fait
+      # qu'observer (promiscuité réglée par le rôle sensor_capture).
+      optional: true
+{% endif %}

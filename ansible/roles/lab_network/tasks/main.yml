@@ -1,0 +1,30 @@
+# =============================================================================
+# Rôle lab_network : cartes réseau NON gérées par Vagrant.
+# Les cartes du réseau surveillé (et la carte d'écoute de la sonde) sont des
+# « LAN segments » VMware / réseaux internes VirtualBox, ajoutées par le
+# Vagrantfile avec une adresse MAC déterministe (voir vagrant/lab_config.rb).
+# Ce rôle les reconnaît à cette MAC, les renomme (mon0, capture0) pour que
+# tous les autres rôles utilisent des noms stables, puis les adresse.
+# Il note aussi l'interface NAT de provisionnement (utile à l'isolement).
+# =============================================================================
+- name: Noter l'interface NAT de provisionnement (tant que la route par défaut existe)
+  ansible.builtin.copy:
+    content: "{{ ansible_facts['default_ipv4']['interface'] }}\n"
+    dest: "{{ lab_etc_dir }}/nat_iface"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['default_ipv4']['interface'] is defined
+
+- name: Noter le sous-réseau NAT (règle SSH de Vagrant dans le pare-feu)
+  ansible.builtin.copy:
+    content: "{{ ansible_facts['default_ipv4']['network'] }}/{{ ansible_facts['default_ipv4']['prefix'] }}\n"
+    dest: "{{ lab_etc_dir }}/nat_cidr"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['default_ipv4']['network'] is defined
+
+- name: Configurer la carte de segment
+  ansible.builtin.include_tasks: segment.yml
+  when: lab_segment_macs | length > 0
