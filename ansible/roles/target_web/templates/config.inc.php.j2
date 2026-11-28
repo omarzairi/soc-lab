@@ -1,0 +1,27 @@
+<?php
+# Géré par Ansible (rôle target_web) : ne pas modifier à la main.
+# Configuration de DVWA (d'après config/config.inc.php.dist du commit épinglé).
+
+$DBMS = 'MySQL';
+
+# Base DÉDIÉE à DVWA : la page d'installation la vide entièrement.
+$_DVWA = array();
+$_DVWA[ 'db_server' ]   = '127.0.0.1';
+$_DVWA[ 'db_database' ] = '{{ target_web_dvwa_db }}';
+$_DVWA[ 'db_user' ]     = '{{ target_web_dvwa_db_user }}';
+$_DVWA[ 'db_password' ] = '{{ dvwa_db_password }}';
+$_DVWA[ 'db_port']      = '3306';
+
+$_DVWA[ 'recaptcha_public_key' ]  = '';
+$_DVWA[ 'recaptcha_private_key' ] = '';
+
+# Niveau de sécurité par défaut de chaque session : « low » pour que les
+# scénarios du cahier (injection SQL, S3) fonctionnent sans contournement.
+$_DVWA[ 'default_security_level' ] = '{{ target_web_dvwa_security }}';
+$_DVWA[ 'default_locale' ] = 'en';
+$_DVWA[ 'disable_authentication' ] = false;
+
+define ('MYSQL', 'mysql');
+define ('SQLITE', 'sqlite');
+$_DVWA['SQLI_DB'] = MYSQL;
+?>

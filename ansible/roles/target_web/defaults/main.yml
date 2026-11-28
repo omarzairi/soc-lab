@@ -1,0 +1,21 @@
+# DVWA (Damn Vulnerable Web Application), application VOLONTAIREMENT
+# vulnérable servant de cible aux scénarios S3 (Nikto, sqlmap).
+# Épinglée sur un commit précis : le comportement des failles ne change pas
+# entre deux constructions du laboratoire.
+target_web_dvwa_repo: https://github.com/digininja/DVWA.git
+target_web_dvwa_version: 502ac150ce37c20ca6e04cab7c5ca959f315f2d0   # 2026-11-17
+target_web_dvwa_dir: /var/www/html/dvwa
+target_web_dvwa_db: dvwa
+target_web_dvwa_db_user: dvwa
+# Niveau de sécurité « low » : les injections fonctionnent sans contournement.
+target_web_dvwa_security: low
+target_web_php_version: "8.3"   # PHP d'Ubuntu 24.04
+
+target_web_packages:
+  - apache2
+  - php
+  - libapache2-mod-php
+  - php-mysql
+  - php-gd
+  - mariadb-server
+  - git
