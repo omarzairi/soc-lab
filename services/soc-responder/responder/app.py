@@ -13,9 +13,10 @@ import time
 from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, field_validator
 
-from responder.guardrails import Deduplicator
+from responder.guardrails import Deduplicator, is_safe_token
 from responder.playbooks import Engine
 
 
@@ -27,37 +28,63 @@ class Alert(BaseModel):
     owner: str | None = None
     results_link: str | None = None
 
+    @field_validator("result")
+    @classmethod
+    def _source_is_an_address_or_agent(cls, result: dict) -> dict:
+        # « src » est inséré dans une recherche Splunk et transmis à Wazuh et
+        # MISP : refusé d'emblée s'il n'est pas une adresse ou un nom d'agent.
+        src = result.get("src")
+        if src is not None and not is_safe_token(src):
+            raise ValueError("src invalide : adresse ou nom d'agent attendu")
+        return result
+
 
 class Mode(BaseModel):
     containment: Literal["enabled", "dry-run"]
 
 
-def create_app(settings, splunk, wazuh, iris, misp, playbooks) -> FastAPI:
+def _same_secret(given: str | None, expected: str) -> bool:
+    """Comparaison en temps constant, sur des octets (un jeton non ASCII ne
+    provoque pas d'erreur 500)."""
+    return given is not None and hmac.compare_digest(given.encode(), expected.encode())
+
+
+def create_app(settings, splunk, wazuh, iris, misp, playbooks, clock=time.time) -> FastAPI:
     app = FastAPI(title="soc-responder", version="1.0.0")
     state = {"mode": settings.containment_mode}
     engine = Engine(settings, splunk, wazuh, iris, misp, state)
     by_trigger = {p["trigger"]: p for p in playbooks}
-    dedup = Deduplicator(settings.idempotency_window_s)
+    # Jamais plus longue que le blocage : une attaque qui continue après
+    # l'expiration du blocage doit être rebloquée.
+    dedup = Deduplicator(min(settings.idempotency_window_s, settings.block_ttl_s))
 
     def require_admin(authorization: str | None) -> None:
-        expected = f"Bearer {settings.admin_token}"
-        if not authorization or not hmac.compare_digest(authorization, expected):
+        if not _same_secret(authorization, f"Bearer {settings.admin_token}"):
             raise HTTPException(status_code=401, detail="jeton d'administration requis")
 
     @app.post("/hooks/{token}", status_code=202)
     def webhook(token: str, alert: Alert, request: Request, background: BackgroundTasks):
-        # Comparaison en temps constant : le chronométrage ne renseigne pas sur le jeton.
-        if not hmac.compare_digest(token, settings.webhook_token):
+        if not _same_secret(token, settings.webhook_token):
             raise HTTPException(status_code=403, detail="jeton invalide")
         if request.client is None or request.client.host not in settings.allowed_sources:
             raise HTTPException(status_code=403, detail="source non autorisée")
         playbook = by_trigger.get(alert.search_name)
         if playbook is None:
             return {"status": "ignored", "reason": "aucun playbook pour cette alerte"}
-        if not dedup.first_time((alert.search_name, alert.result.get("src")), now=time.time()):
+        now = clock()
+        # Le mode fait partie de la clé : une alerte vue en « dry-run »
+        # n'empêche pas le blocage réel une fois le mode « enabled ».
+        key = (alert.search_name, alert.result.get("src"), state["mode"])
+        if not dedup.claim(key, now=now):
             return {"status": "duplicate"}
+        payload = alert.model_dump()
+
+        def process() -> None:
+            if not engine.run(playbook, payload, now):
+                dedup.forget(key)  # échec : la prochaine alerte retente
+
         # Réponse immédiate à Splunk ; le playbook s'exécute ensuite.
-        background.add_task(engine.run, playbook, alert.model_dump(), time.time())
+        background.add_task(process)
         return {"status": "accepted", "playbook": playbook["name"]}
 
     @app.get("/healthz")
@@ -78,9 +105,18 @@ def create_app(settings, splunk, wazuh, iris, misp, playbooks) -> FastAPI:
     @app.post("/api/v1/release")
     def release(authorization: str | None = Header(default=None)):
         require_admin(authorization)
-        agents = sorted(set(settings.agents.values()))
-        for agent in agents:
-            wazuh.release(agent)
-        return {"released": agents}
+        released, failed = [], {}
+        for agent in sorted(set(settings.agents.values())):
+            try:
+                wazuh.release(agent)
+                released.append(agent)
+            except Exception as exc:  # noqa: BLE001 - chaque agent est tenté et consigné
+                failed[agent] = str(exc)
+        # Fin de scénario : la même attaque rejouée doit être rebloquée.
+        dedup.clear()
+        result = "ok" if not failed else ("partial" if released else "error")
+        engine.audit_admin("released", result=result, detail={"released": released, "failed": failed})
+        body = {"released": released, "failed": failed}
+        return JSONResponse(status_code=502, content=body) if failed else body
 
     return app

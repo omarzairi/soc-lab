@@ -73,7 +73,7 @@ def settings(**overrides) -> Settings:
     return Settings(**base)
 
 
-def client(fakes, **overrides):
+def client(fakes, clock=None, **overrides):
     app = create_app(
         settings(**overrides),
         splunk=fakes,
@@ -81,6 +81,7 @@ def client(fakes, **overrides):
         iris=fakes,
         misp=fakes,
         playbooks=load_playbooks(HERE / "playbooks"),
+        **({"clock": clock} if clock else {}),
     )
     return TestClient(app)
 
@@ -130,9 +131,11 @@ def test_protected_networks_are_never_blocked():
 
 def test_same_alert_and_source_handled_once_within_window():
     dedup = Deduplicator(600)
-    assert dedup.first_time(("a", "1.2.3.4"), now=0) is True
-    assert dedup.first_time(("a", "1.2.3.4"), now=100) is False
-    assert dedup.first_time(("a", "1.2.3.4"), now=700) is True
+    assert dedup.claim(("a", "1.2.3.4"), now=0) is True
+    assert dedup.claim(("a", "1.2.3.4"), now=100) is False
+    assert dedup.claim(("a", "1.2.3.4"), now=700) is True
+    dedup.forget(("a", "1.2.3.4"))
+    assert dedup.claim(("a", "1.2.3.4"), now=701) is True
     fakes = Fakes()
     c = client(fakes, containment_mode="enabled")
     c.post("/hooks/" + "T" * 40, json=PAYLOAD)
