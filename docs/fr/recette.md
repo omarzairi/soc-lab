@@ -59,6 +59,42 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 - [ ] `.\lab.cmd untrust` sur chaque PC où `lab trust` a été lancé (l'AC du
       laboratoire ne doit pas rester une autorité racine de confiance).
 
+## Points vérifiés seulement sur les sources amont
+
+Corrigés d'après les fichiers des projets aux versions épinglées, mais jamais
+exécutés : à confirmer au premier lancement.
+
+- [ ] **MISP** : `docker compose -f /opt/misp/compose.yml ps` montre
+      `misp-nginx` « healthy » et `misp-core` en marche ; le premier démarrage
+      (schéma, mises à jour, galaxies) tient dans les 30 min d'attente du rôle.
+      `docker inspect misp-redis-1` ne contient pas le mot de passe de Valkey,
+      et misp-core s'y connecte (pas d'erreur Redis dans `docker logs`).
+- [ ] **IRIS** : la base `iris_db` est créée au premier démarrage
+      (`docker logs iris-db-1` sans erreur sur `\c iris_db`) ; le conteneur
+      nginx (www-data) lit la clé TLS et passe « healthy » ; RabbitMQ sans
+      alarme mémoire (`docker exec iris-rabbitmq-1 rabbitmq-diagnostics alarms`).
+- [ ] **soc-responder → IRIS** : le conteneur joint IRIS par
+      `https://soar.socmgmt` (port publié par un AUTRE projet compose sur la
+      même VM). Non vérifié : l'isolement entre réseaux Docker et les règles
+      nftables de la VM peuvent bloquer ce trajet. `verify response` le teste
+      (événement d'audit `case` exigé) ; en cas d'échec, lire
+      `index=soar event_type=error`.
+- [ ] **soc-responder** : `verify response` réussit (alerte synthétique
+      SOC-ALR-02, 192.0.2.1 → 192.0.2.2 : audit `received`, `case`,
+      `skipped/refused`, aucun blocage) ; il laisse une alerte de test dans IRIS.
+- [ ] **Splunk** : les jetons sont émis sans erreur juste après le
+      redémarrage (attente de `services/kvstore/status` à « ready ») ;
+      `ls -l /opt/splunk` et `/opt/splunkforwarder` : tout appartient au compte
+      de service ; deuxième passage sans réécriture de `user-seed.conf`.
+- [ ] **Grafana** : `verify dashboards` échoue si l'on révoque le jeton
+      svc_grafana (preuve que le test de santé d'Infinity appelle Splunk) ;
+      les panneaux s'affichent tous à l'ouverture (quota de 20 recherches).
+- [ ] **Déception** : `verify deception` lit la bannière exacte de Cowrie et
+      une ligne fraîche de `cowrie.json` ; une connexion avec le compte appât
+      (jeton piège) aboutit.
+- [ ] **Après `lab isolate`** : un nouveau `lab provision` passe sans accès à
+      Internet (Grafana, agents et manager Wazuh déjà installés).
+
 ## Points marqués « À vérifier » dans les fiches
 
 Chaque fiche de `docs/fr/composants/` liste ce qui n'a pas pu être confirmé
