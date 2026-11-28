@@ -1,0 +1,711 @@
+{
+  "uid": "soc-overview",
+  "title": "SOC - Vue d'ensemble",
+  "description": "Vue de synthèse de l'analyste : volume et gravité des détections, attaquants, chaînes d'attaque.",
+  "tags": [
+    "soc-lab"
+  ],
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "src",
+        "label": "Adresse source",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "severity",
+        "label": "Sévérité",
+        "query": "*,low,medium,high,critical",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "*",
+            "value": "*",
+            "selected": true
+          },
+          {
+            "text": "low",
+            "value": "low",
+            "selected": false
+          },
+          {
+            "text": "medium",
+            "value": "medium",
+            "selected": false
+          },
+          {
+            "text": "high",
+            "value": "high",
+            "selected": false
+          },
+          {
+            "text": "critical",
+            "value": "critical",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "textbox",
+        "name": "agent",
+        "label": "Machine (agent)",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Détections",
+      "description": "Nombre total de détections (réseau, hôte, leurre) sur la période.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" | stats count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "count",
+              "text": "Détections",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Sources attaquantes",
+      "description": "Adresses distinctes à l'origine d'au moins une détection.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" | stats dc(src) as count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "count",
+              "text": "Sources attaquantes",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Détections graves",
+      "description": "Détections de sévérité haute ou critique : à traiter en priorité.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" severity IN (\"high\", \"critical\") | stats count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "count",
+              "text": "Détections graves",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Alertes déclenchées",
+      "description": "Alertes Splunk du SOC réellement déclenchées (journal d'audit).",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=_audit action=alert_fired ss_name=\"SOC-*\" | stats count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "count",
+              "text": "Alertes déclenchées",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Détections par outil",
+      "description": "Évolution des détections par outil : un pic simultané réseau + hôte signale une attaque en cours.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" | timechart span=1m count by vendor_product"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "suricata",
+              "text": "suricata",
+              "type": "number"
+            },
+            {
+              "selector": "zeek",
+              "text": "zeek",
+              "type": "number"
+            },
+            {
+              "selector": "wazuh",
+              "text": "wazuh",
+              "type": "number"
+            },
+            {
+              "selector": "cowrie",
+              "text": "cowrie",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "id": 5
+    },
+    {
+      "type": "piechart",
+      "title": "Répartition par sévérité",
+      "description": "Part de chaque niveau de sévérité normalisé.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" | stats count by severity"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "severity",
+              "text": "severity",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "id": 6
+    },
+    {
+      "type": "barchart",
+      "title": "Top 10 des sources",
+      "description": "Adresses les plus actives : l'attaquant ressort immédiatement.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search ((index=nids_suricata event_type=alert) OR (index=nids_zeek sourcetype=zeek:notice) OR index=hids_wazuh OR index=deception) src=\"$src\" severity=\"$severity\" agent=\"$agent\" | top limit=10 src | fields src count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "src",
+              "text": "src",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Chaînes d'attaque (score de risque)",
+      "description": "Sources classées par risque cumulé et nombre de tactiques ATT&CK (corrélation SOC-COR-02).",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=soc_risk | stats sum(risk_score) as risque dc(tactic) as tactiques values(technique_id) as techniques by src | sort - risque"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "src",
+              "text": "Source",
+              "type": "string"
+            },
+            {
+              "selector": "risque",
+              "text": "Risque",
+              "type": "number"
+            },
+            {
+              "selector": "tactiques",
+              "text": "Tactiques",
+              "type": "number"
+            },
+            {
+              "selector": "techniques",
+              "text": "Techniques",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "id": 8
+    }
+  ]
+}

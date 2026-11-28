@@ -1,0 +1,590 @@
+{
+  "uid": "soc-hids",
+  "title": "SOC - Détection hôte (HIDS)",
+  "description": "Alertes Wazuh des machines surveillées : intégrité, authentification, audit, conformité.",
+  "tags": [
+    "soc-lab"
+  ],
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "src",
+        "label": "Adresse source",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "severity",
+        "label": "Sévérité",
+        "query": "*,low,medium,high,critical",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "text": "*",
+            "value": "*",
+            "selected": true
+          },
+          {
+            "text": "low",
+            "value": "low",
+            "selected": false
+          },
+          {
+            "text": "medium",
+            "value": "medium",
+            "selected": false
+          },
+          {
+            "text": "high",
+            "value": "high",
+            "selected": false
+          },
+          {
+            "text": "critical",
+            "value": "critical",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "textbox",
+        "name": "agent",
+        "label": "Machine (agent)",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Alertes Wazuh par sévérité",
+      "description": "Alertes de l'hôte dans le temps, par sévérité normalisée.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh src=\"$src\" severity=\"$severity\" agent=\"$agent\" | timechart span=1m count by severity"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "critical",
+              "text": "critical",
+              "type": "number"
+            },
+            {
+              "selector": "high",
+              "text": "high",
+              "type": "number"
+            },
+            {
+              "selector": "medium",
+              "text": "medium",
+              "type": "number"
+            },
+            {
+              "selector": "low",
+              "text": "low",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "id": 1
+    },
+    {
+      "type": "barchart",
+      "title": "Alertes par machine",
+      "description": "Machines surveillées les plus touchées.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh src=\"$src\" severity=\"$severity\" agent=\"$agent\" | top limit=10 agent | fields agent count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "agent",
+              "text": "agent",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "id": 2
+    },
+    {
+      "type": "table",
+      "title": "Top règles Wazuh",
+      "description": "Règles qui se déclenchent le plus, avec leur technique ATT&CK.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh src=\"$src\" severity=\"$severity\" agent=\"$agent\" | stats count values(mitre_technique_id) as attack by rule_id signature | sort - count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "rule_id",
+              "text": "Règle",
+              "type": "string"
+            },
+            {
+              "selector": "signature",
+              "text": "Description",
+              "type": "string"
+            },
+            {
+              "selector": "attack",
+              "text": "ATT&CK",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 3
+    },
+    {
+      "type": "table",
+      "title": "Fichiers modifiés (FIM)",
+      "description": "Fichiers sensibles ajoutés, modifiés ou supprimés (intégrité temps réel).",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh \"rule.groups{}\"=syscheck agent=\"$agent\" | stats count latest(_time) as derniere by agent syscheck.path syscheck.event | sort - derniere"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "agent",
+              "text": "Machine",
+              "type": "string"
+            },
+            {
+              "selector": "syscheck.path",
+              "text": "Fichier",
+              "type": "string"
+            },
+            {
+              "selector": "syscheck.event",
+              "text": "Événement",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Nombre",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Échecs d'authentification SSH",
+      "description": "Échecs de connexion dans le temps : un mur vertical = brute force.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh \"rule.groups{}\"=authentication_failed src=\"$src\" | timechart span=1m count"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "_time",
+              "text": "Temps",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "count",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 5
+    },
+    {
+      "type": "table",
+      "title": "Conformité CIS (SCA)",
+      "description": "Score de conformité CIS Ubuntu 24.04 de chaque machine.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "splunk-infinity"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "splunk-infinity"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "/services/search/jobs",
+          "url_options": {
+            "method": "POST",
+            "body_type": "x-www-form-urlencoded",
+            "body_form": [
+              {
+                "key": "search",
+                "value": "search index=hids_wazuh \"rule.groups{}\"=sca \"data.sca.type\"=summary | stats latest(data.sca.score) as score latest(data.sca.failed) as echecs by agent"
+              },
+              {
+                "key": "exec_mode",
+                "value": "oneshot"
+              },
+              {
+                "key": "output_mode",
+                "value": "json"
+              },
+              {
+                "key": "count",
+                "value": "0"
+              },
+              {
+                "key": "earliest_time",
+                "value": "${__from:date:seconds}"
+              },
+              {
+                "key": "latest_time",
+                "value": "${__to:date:seconds}"
+              }
+            ]
+          },
+          "root_selector": "results",
+          "columns": [
+            {
+              "selector": "agent",
+              "text": "Machine",
+              "type": "string"
+            },
+            {
+              "selector": "score",
+              "text": "Score (%)",
+              "type": "number"
+            },
+            {
+              "selector": "echecs",
+              "text": "Contrôles en échec",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 6
+    }
+  ]
+}
