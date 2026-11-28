@@ -27,3 +27,13 @@ wazuh_agent_fim_directories:
 wazuh_agent_protected_networks:
   - "{{ lab_networks.socmgmt.cidr }}"
   - "{{ lab_networks.admin.cidr }}"
+
+# Scripts de réponse active conservés sur les agents. L'API Wazuh ne sait pas
+# limiter un compte à un script : un compte soc-responder volé pourrait lancer
+# n'importe quel script fourni (disable-account, route-null…). Tous les autres
+# sont donc retirés ; firewall-drop reste si la réponse native du lot 3.4
+# (lab_settings.wazuh_active_response) est activée.
+wazuh_agent_ar_keep:
+  - lab-block
+  - restart-wazuh
+  - restart.sh
