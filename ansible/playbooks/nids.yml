@@ -1,0 +1,8 @@
+# Lot 2 : détection d'intrusion réseau sur la sonde.
+- name: Sonde réseau (Suricata et Zeek)
+  hosts: sensors
+  become: true
+  tags: [nids]
+  roles:
+    - suricata
+    - zeek

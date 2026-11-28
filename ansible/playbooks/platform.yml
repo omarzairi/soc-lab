@@ -1,0 +1,31 @@
+# Lot 1 : socle commun (cahier 1.2 à 1.4) et prérequis transverses.
+- name: Socle de toutes les machines (système, réseau, heure, pare-feu)
+  hosts: all
+  become: true
+  tags: [platform]
+  roles:
+    - common
+    - lab_network
+    - chrony
+    - nftables
+
+- name: ICP du laboratoire (certificats TLS des services)
+  hosts: all:!attackers
+  become: true
+  tags: [platform, pki]
+  roles:
+    - lab_pki
+
+- name: Interface d'écoute de la sonde (duplication du trafic)
+  hosts: sensors
+  become: true
+  tags: [platform, capture]
+  roles:
+    - sensor_capture
+
+- name: Moteur de conteneurs des outils d'extension
+  hosts: docker_hosts
+  become: true
+  tags: [platform, docker]
+  roles:
+    - docker

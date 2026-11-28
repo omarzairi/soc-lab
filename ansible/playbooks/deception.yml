@@ -1,0 +1,15 @@
+# Lot 9 : tromperie (n'existe que si lots.deception est vrai).
+- name: Leurre SSH/Telnet Cowrie
+  hosts: decoys
+  become: true
+  tags: [deception, cowrie]
+  roles:
+    - cowrie
+
+- name: Jetons pièges sur le serveur cible
+  hosts: target
+  become: true
+  tags: [deception, honeytokens]
+  roles:
+    - role: honeytokens
+      when: lab_lots.deception | default(false)

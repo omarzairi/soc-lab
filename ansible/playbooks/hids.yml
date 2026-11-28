@@ -1,0 +1,21 @@
+# Lot 3 : détection d'intrusion hôte.
+- name: Manager Wazuh (règles locales, API, réponse active)
+  hosts: wazuh_manager
+  become: true
+  tags: [hids, wazuh]
+  roles:
+    - wazuh_manager
+
+- name: Audit noyau (auditd) des machines surveillées
+  hosts: monitored_hosts
+  become: true
+  tags: [hids, auditd]
+  roles:
+    - auditd
+
+- name: Agents Wazuh (FIM, journaux, SCA)
+  hosts: wazuh_agents
+  become: true
+  tags: [hids, wazuh]
+  roles:
+    - wazuh_agent

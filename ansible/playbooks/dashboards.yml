@@ -1,0 +1,7 @@
+# Lot 5 : visualisation dans Grafana.
+- name: Grafana (source de données Splunk via Infinity, tableaux de bord)
+  hosts: grafana
+  become: true
+  tags: [dashboards, grafana]
+  roles:
+    - grafana
