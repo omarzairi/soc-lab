@@ -12,7 +12,9 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 - [ ] `git clone` du dépôt sur un disque avec ≥ 150 Go libres.
 - [ ] `.\lab.cmd init` (crée `.lab/`).
 - [ ] `.\lab.cmd store fetch` **ou** `.\lab.cmd store import <clé USB>` puis
-      `.\lab.cmd store verify` → « Magasin complet et intact ».
+      `.\lab.cmd store verify` → « Magasin complet et intact ». Le magasin
+      contient aussi les 10 paquets Zeek 8.0.11 épinglés (≈ 70 Mo) : Zeek
+      n'est plus installé depuis le dépôt OBS, dont la clé expirait le 2026-12-02.
 - [ ] (Recommandé) licence Splunk Developer déposée dans `.lab\splunk.lic`.
 
 ## 1. Plateforme (lot 1)
@@ -20,6 +22,10 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 - [ ] `.\lab.cmd up --profile full` (contrôleur en dernier, puis Ansible).
 - [ ] **Segment surveillé** (ADR-001) : dans VMware, kali/target/sensor/decoy ont
       une carte sur un « LAN segment » ; aucune adresse 192.168.10.x sur l'hôte.
+- [ ] **Ordre des cartes** : sur kali, target et sensor, `ip -br link` montre la
+      carte de MAC `00:50:56:3a:10:xx` renommée `mon0` (ou `capture0`) et
+      l'adresse d'administration sur une autre carte (même pilote e1000e pour
+      toutes les cartes, sinon l'ordre `eth0…ethN` dépendrait du démarrage).
 - [ ] `.\lab.cmd verify platform` puis `.\lab.cmd verify mirroring`
       (la sonde voit le trafic Kali ↔ cible). Si échec : variante « vmnet sans
       adaptateur hôte » décrite dans l'ADR-001.
@@ -44,6 +50,14 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 - [ ] Lot 7 : `.\lab.cmd attack S1 S2 --containment enabled` → Kali bloqué,
       cas IRIS, MTTR affiché.
 - [ ] `.\lab.cmd connect` (refusé pendant une campagne, accepté après).
+- [ ] Périmètre de l'attaque : avec une VM arrêtée, `.\lab.cmd attack S1`
+      annonce « Isolement du laboratoire (<VMs démarrées>) » sans elle ; une VM
+      démarrée hors de `lab up --only` est bien isolée et vérifiée.
+
+## 4. Fin du projet
+
+- [ ] `.\lab.cmd untrust` sur chaque PC où `lab trust` a été lancé (l'AC du
+      laboratoire ne doit pas rester une autorité racine de confiance).
 
 ## Points marqués « À vérifier » dans les fiches
 
