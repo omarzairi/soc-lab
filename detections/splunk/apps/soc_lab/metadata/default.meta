@@ -1,0 +1,4 @@
+# Partage global : les champs normalisés existent dans toutes les applications.
+[]
+access = read : [ * ], write : [ admin ]
+export = system
