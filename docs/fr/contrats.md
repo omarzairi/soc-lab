@@ -283,7 +283,7 @@ Le rôle `wazuh_manager` déploie **tous** les fichiers de ces dossiers.
 
 Clés auditd (rôle `auditd`, `-k <clé>`) : `honeytoken`, `shadow_access`,
 `identity`, `cron_persist`, `ssh_keys`, `setuid`, `log_tamper`,
-`webroot_write`, `exec_tools`. Variable du rôle `wazuh_agent` pour ajouter des
+`webroot_write`, `exec_tools`, `reverse_shell` (connect() d'un shell). Variable du rôle `wazuh_agent` pour ajouter des
 journaux : `wazuh_agent_localfiles_extra` (liste de `{location, log_format}`),
 définie seulement dans `group_vars/decoys.yml`.
 

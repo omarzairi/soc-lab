@@ -1,0 +1,15 @@
+source,detection_id,detection_name,technique_id,technique_name,tactic
+wazuh,100100,Brute force SSH,T1110.001,Password Guessing,credential-access
+wazuh,100101,Connexion SSH après brute force,T1078,Valid Accounts,initial-access|persistence|privilege-escalation|defense-evasion
+wazuh,100102,Création de compte local,T1136.001,Local Account,persistence
+wazuh,100103,Web shell PHP déposé,T1505.003,Web Shell,persistence
+wazuh,100104,Injection SQL dans les journaux Apache,T1190,Exploit Public-Facing Application,initial-access
+wazuh,100105,Lecture d'un jeton piège,T1552.001,Credentials In Files,credential-access
+wazuh,100106,Persistance par cron,T1053.003,Cron,execution|persistence|privilege-escalation
+wazuh,100107,Modification de authorized_keys,T1098.004,SSH Authorized Keys,persistence|privilege-escalation
+wazuh,100108,Accès à /etc/shadow,T1003.008,/etc/passwd and /etc/shadow,credential-access
+wazuh,100109,Bit setuid positionné,T1548.001,Setuid and Setgid,privilege-escalation|defense-evasion
+wazuh,100110,Effacement de journaux,T1070.002,Clear Linux or Mac System Logs,defense-evasion
+wazuh,100111,Shell inversé,T1059.004,Unix Shell,execution
+wazuh,100112,Téléchargement d'outil,T1105,Ingress Tool Transfer,command-and-control
+wazuh,100113,Pulvérisation de mots de passe,T1110.003,Password Spraying,credential-access
