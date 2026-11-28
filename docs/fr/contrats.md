@@ -202,7 +202,7 @@ détections attendues par le lanceur purple et par Grafana.
 | `SOC-ALR-07 Web shell` | alerte | Wazuh 100103 |
 | `SOC-ALR-08 Jeton piege lu` | alerte (lot 9) | Wazuh 100105 ou SID 1000009 |
 | `SOC-ALR-09 Interaction leurre` | alerte (lot 9) | index `deception` ou Wazuh 100120–100122 |
-| `SOC-ALR-10 IOC MISP` | alerte (lot 9) | `src`/`dest`/domaine/hash présent dans le lookup `misp_ioc` |
+| `SOC-ALR-10 IOC MISP` | alerte (lot 9) | intel Zeek (`misp.intel` : adresses, domaines, empreintes de fichiers), règle Suricata issue de MISP, ou `src`/`dest`/`query`/`user_agent` de Zeek (conn, dns, http) présent dans le lookup `misp_ioc` ; les empreintes ne sont vues que par l'intel Zeek, pas par le lookup |
 | `SOC-ALR-11 Inondation SYN` | alerte | SID 1000008 |
 | `SOC-COR-01 Scan puis brute force` | corrélation (cahier) | même `src` : scan Suricata/Zeek **et** échecs SSH Wazuh en 10 min (`stats` multi-index, pas de `join`) |
 | `SOC-COR-02 Score de risque` | corrélation avancée | somme de risque par `src` sur 30 min ≥ seuil **et** ≥ 2 techniques distinctes couvrant ≥ 2 tactiques (index `soc_risk`) |
