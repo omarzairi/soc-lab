@@ -105,6 +105,13 @@ def test_single_quoted_fields_only_in_eval_and_where():
                 assert "'" not in segment, (name, segment.strip())
 
 
+def test_zeek_ssh_does_not_invent_a_user_field():
+    # SSH est chiffré : ssh.log de Zeek ne contient aucun nom de compte
+    # (champ « username » inexistant), user y serait toujours vide.
+    props = stanzas(APPS / "TA-soc-lab/default/props.conf")
+    assert "EVAL-user" not in props["zeek:ssh"]
+
+
 def test_risk_chain_needs_two_techniques_not_one_multi_tactic_detection():
     # Une technique peut relever de plusieurs tactiques (T1078 de 100101 en a
     # quatre) : à elle seule, elle franchirait « au moins 2 tactiques ».

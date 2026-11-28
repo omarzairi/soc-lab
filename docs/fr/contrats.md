@@ -177,7 +177,7 @@ Une même recherche fonctionne sur toutes les sources grâce à ces champs
 | `signature_id` / `rule_id` | `alert.signature_id` | `note` | `rule.id` | `eventid` |
 | `severity` | `alert.severity` 1→`high`, 2→`medium`, 3→`low` | `medium` (notice) | `rule.level` ≥12 `critical`, ≥8 `high`, ≥5 `medium`, sinon `low` | `cowrie.login.success`/`cowrie.command.input` → `high`, sinon `medium` |
 | `severity_id` | `alert.severity` | — | `rule.level` | — |
-| `user` | — | `username` (ssh si présent) | `data.dstuser` (sinon `data.srcuser`) | `username` |
+| `user` | — | — (`ssh.log` ne contient aucun compte : SSH est chiffré) | `data.dstuser` (sinon `data.srcuser`) | `username` |
 | `agent` | `host` | `host` | `agent.name` | `host` |
 | `vendor_product` | `suricata` | `zeek` | `wazuh` | `cowrie` |
 | `mitre_technique_id` | `alert.metadata.mitre_technique_id{}` | lookup | `rule.mitre.id{}` | lookup |
