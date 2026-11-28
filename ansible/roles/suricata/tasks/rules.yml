@@ -1,0 +1,26 @@
+# Jeu de règles ET Open (cahier, lot 2.2), téléchargé par suricata-update dans
+# {{ suricata_rules_dir }}/suricata.rules. Exécuté au provisionnement (le NAT
+# est alors actif) seulement s'il manque ou si la liste disable.conf a changé ;
+# ensuite, le minuteur lab-suricata-update.timer le tient à jour.
+#
+# suricata-update fusionne ET Open et les règles d'événements fournies avec
+# Suricata (/usr/share/suricata/rules), applique disable.conf, puis teste le
+# résultat avec « suricata -T » et ne remplace l'ancien fichier que si le test
+# passe. local.rules et misp.rules, chargés à part, ne sont jamais modifiés.
+- name: Vérifier la présence du jeu de règles ET Open
+  ansible.builtin.stat:
+    path: "{{ suricata_rules_dir }}/suricata.rules"
+  register: suricata_rules_file
+
+# --no-reload : le rechargement passe par le gestionnaire (handler) ci-dessous,
+# qui démarre aussi Suricata s'il ne tourne pas encore.
+- name: Télécharger, tester et installer les règles ET Open
+  ansible.builtin.command:
+    cmd: /usr/bin/suricata-update --no-reload{{ '' if suricata_update_test else ' --no-test' }}
+  register: suricata_update_run
+  until: suricata_update_run.rc == 0
+  retries: 3
+  delay: 15
+  changed_when: true
+  when: not suricata_rules_file.stat.exists or suricata_disable_conf is changed
+  notify: Recharger les règles Suricata

@@ -1,0 +1,31 @@
+# =============================================================================
+# Groupe « sensors » (la sonde réseau) : journaux envoyés à Splunk par le
+# Universal Forwarder (rôle splunk_uf). Contrat docs/fr/contrats.md, § 8.2 :
+# chemins, index et sourcetypes sont partagés avec l'application Splunk
+# TA-soc-lab, les recherches, Grafana et le lanceur purple.
+# =============================================================================
+
+# Fichiers surveillés : un fichier = un index + un sourcetype.
+#  - eve.json : tous les événements de Suricata (alertes et métadonnées).
+#  - Zeek : un sourcetype par journal (zeek:conn, zeek:dns…), car chaque
+#    journal a ses propres champs. Le lien logs/current pointe vers les
+#    fichiers en cours d'écriture ; les archives horaires ne sont pas relues.
+splunk_uf_monitors:
+  - { path: /var/log/suricata/eve.json, index: nids_suricata, sourcetype: "suricata:eve" }
+  - { path: /opt/zeek/logs/current/conn.log, index: nids_zeek, sourcetype: "zeek:conn" }
+  - { path: /opt/zeek/logs/current/dns.log, index: nids_zeek, sourcetype: "zeek:dns" }
+  - { path: /opt/zeek/logs/current/http.log, index: nids_zeek, sourcetype: "zeek:http" }
+  - { path: /opt/zeek/logs/current/ssh.log, index: nids_zeek, sourcetype: "zeek:ssh" }
+  - { path: /opt/zeek/logs/current/ssl.log, index: nids_zeek, sourcetype: "zeek:ssl" }
+  - { path: /opt/zeek/logs/current/notice.log, index: nids_zeek, sourcetype: "zeek:notice" }
+  - { path: /opt/zeek/logs/current/weird.log, index: nids_zeek, sourcetype: "zeek:weird" }
+  - { path: /opt/zeek/logs/current/files.log, index: nids_zeek, sourcetype: "zeek:files" }
+  - { path: /opt/zeek/logs/current/intel.log, index: nids_zeek, sourcetype: "zeek:intel" }
+  - { path: /opt/zeek/logs/current/software.log, index: nids_zeek, sourcetype: "zeek:software" }
+
+# Groupes Unix ajoutés à l'utilisateur splunkfwd, en LECTURE seule :
+#  - adm : /var/log/suricata (rôle suricata : dossier 2750 suricata:adm) ;
+#  - zeek : /opt/zeek/logs et /opt/zeek/spool (rôle zeek : 2750 root:zeek).
+splunk_uf_extra_groups:
+  - adm
+  - zeek

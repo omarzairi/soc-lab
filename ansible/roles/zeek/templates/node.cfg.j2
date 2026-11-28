@@ -1,0 +1,10 @@
+# Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+#
+# Nœud ZeekControl unique, « standalone » : un seul processus Zeek capture et
+# analyse tout. Le trafic du laboratoire est faible ; un cluster (manager,
+# proxy, workers) n'apporterait que de la consommation mémoire.
+[zeek]
+type=standalone
+host=localhost
+# Carte d'écoute de la sonde (sans IP, promiscuité, déchargements coupés).
+interface={{ zeek_capture_interface }}

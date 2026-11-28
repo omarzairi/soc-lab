@@ -1,0 +1,18 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Configuration de suricata-update (lue automatiquement à cet emplacement).
+# Aucune source n'est déclarée : suricata-update télécharge alors le jeu
+# Emerging Threats Open correspondant à la version de Suricata installée
+# (https://rules.emergingthreats.net/open/suricata-<version>/), gratuit et
+# sans inscription (cahier, lot 2.2).
+
+# Règles ET Open à désactiver (liste suricata_update_disabled_rules du rôle).
+disable-conf: /etc/suricata/disable.conf
+
+# Fichiers de l'archive ET Open à ignorer : les règles retirées par ET.
+ignore:
+  - "*deleted.rules"
+
+# Commande lancée après une mise à jour qui MODIFIE les règles (jamais quand
+# rien n'a changé) : rechargement à chaud, sans couper la capture.
+reload-command: /usr/bin/suricatasc -c reload-rules

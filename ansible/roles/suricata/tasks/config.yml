@@ -1,0 +1,195 @@
+# Configuration de Suricata. Chaque fichier lu par le moteur est validé par
+# « suricata -T » AVANT d'être mis en place (option validate) : une erreur de
+# syntaxe fait échouer Ansible au lieu d'arrêter la sonde.
+#
+# Validation de suricata.yaml : « -S local.rules » charge uniquement nos
+# règles (quelques dizaines), pas les ~50 000 d'ET Open. Le test reste rapide
+# et ne double pas la mémoire utilisée sur une sonde qui tourne déjà ; les
+# règles ET Open sont testées par suricata-update à chaque téléchargement.
+
+# --- Dossiers -----------------------------------------------------------------
+# Journaux : propriétaire suricata (le moteur y écrit), groupe adm en lecture
+# seule. Le bit setgid (2 dans 2750) fait hériter le groupe adm à chaque
+# nouveau fichier (eve.json, fast.log…), quel que soit le processus qui le crée.
+- name: Créer le dossier des journaux, lisible par le groupe adm
+  ansible.builtin.file:
+    path: "{{ suricata_log_dir }}"
+    state: directory
+    owner: suricata
+    group: "{{ suricata_log_group }}"
+    mode: "2750"
+
+# Le paquet démarre Suricata dès son installation : des journaux existent
+# peut-être déjà avec le groupe « suricata ». On les rattache au groupe adm.
+- name: Rechercher les journaux déjà présents
+  ansible.builtin.find:
+    paths: "{{ suricata_log_dir }}"
+    patterns:
+      - "*.json"
+      - "*.log"
+  register: suricata_existing_logs
+
+- name: Rattacher les journaux existants au groupe adm (lecture seule)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    group: "{{ suricata_log_group }}"
+    mode: "0640"
+  loop: "{{ suricata_existing_logs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# Règles : écrites par root (Ansible, suricata-update, export MISP), lues par
+# le moteur qui tourne sous l'utilisateur suricata.
+- name: Créer le dossier des règles
+  ansible.builtin.file:
+    path: "{{ suricata_rules_dir }}"
+    state: directory
+    owner: root
+    group: suricata
+    mode: "2750"
+
+# Cache des automates Hyperscan compilés (detect.sgh-mpm-caching) : un
+# redémarrage réutilise le cache au lieu de recompiler ET Open (bien plus
+# rapide sur une petite sonde). Écrit par le moteur, donc par « suricata ».
+- name: Créer les dossiers du cache Hyperscan
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: suricata
+    group: suricata
+    mode: "0750"
+  loop:
+    - /var/lib/suricata/cache
+    - /var/lib/suricata/cache/sgh
+
+- name: Créer le dossier de travail des validations suricata -T
+  ansible.builtin.file:
+    path: "{{ suricata_validate_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# /run est vidé à chaque démarrage et Suricata, qui ne tourne plus en root
+# quand il crée son socket de commande, ne peut pas recréer /run/suricata
+# lui-même : sans ce fichier, Suricata refuserait de démarrer après un
+# redémarrage de la VM (« Unable to create unix command socket »).
+- name: Faire recréer /run/suricata à chaque démarrage (systemd-tmpfiles)
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/suricata.conf
+    content: |
+      # Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+      # Dossier du socket de commande (suricatasc, arrêt du service, export MISP),
+      # recréé à chaque démarrage car /run est en mémoire.
+      d /run/suricata 0750 suricata suricata -
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Appliquer la configuration tmpfiles de Suricata
+
+# --- Règles locales et fichier MISP ---------------------------------------------
+# Validation : Suricata charge EXCLUSIVEMENT le fichier candidat (-S) avec la
+# configuration en place ; -T rend toute règle invalide fatale.
+- name: Déployer les règles locales du laboratoire
+  ansible.builtin.copy:
+    src: "{{ suricata_local_rules_src }}"
+    dest: "{{ suricata_rules_dir }}/local.rules"
+    owner: root
+    group: suricata
+    mode: "0640"
+    validate: /usr/bin/suricata -T -c /etc/suricata/suricata.yaml -l {{ suricata_validate_dir }} -S %s
+  notify: Recharger les règles Suricata
+
+# force: false : le fichier n'est créé que s'il n'existe pas ; l'export MISP
+# du lot 9 (rôle misp_export) le réécrit ensuite, Ansible n'y touche plus.
+# Il doit toujours exister : Suricata refuse un fichier de règles absent.
+- name: Créer le fichier de règles MISP s'il est absent (vide)
+  ansible.builtin.copy:
+    dest: "{{ suricata_rules_dir }}/misp.rules"
+    content: |
+      # Règles générées depuis MISP par le rôle misp_export (lot 9).
+      # Vide tant que le lot 9 (renseignement sur la menace) n'est pas actif.
+    owner: root
+    group: suricata
+    mode: "0640"
+    force: false
+
+# --- Fichiers de configuration --------------------------------------------------
+- name: Déployer threshold.config (suppressions de faux positifs)
+  ansible.builtin.template:
+    src: threshold.config.j2
+    dest: /etc/suricata/threshold.config
+    owner: root
+    group: suricata
+    mode: "0640"
+    validate: >-
+      /usr/bin/suricata -T -c /etc/suricata/suricata.yaml -l {{ suricata_validate_dir }}
+      -S {{ suricata_rules_dir }}/local.rules --set threshold-file=%s
+  notify: Recharger les règles Suricata
+
+- name: Déployer la configuration principale suricata.yaml
+  ansible.builtin.template:
+    src: suricata.yaml.j2
+    dest: /etc/suricata/suricata.yaml
+    owner: root
+    group: suricata
+    mode: "0640"
+    validate: >-
+      /usr/bin/suricata -T -c %s -l {{ suricata_validate_dir }}
+      -S {{ suricata_rules_dir }}/local.rules
+  notify: Redémarrer Suricata
+
+- name: Configurer suricata-update
+  ansible.builtin.template:
+    src: update.yaml.j2
+    dest: /etc/suricata/update.yaml
+    owner: root
+    group: suricata
+    mode: "0640"
+
+# Un changement de cette liste relance suricata-update (voir rules.yml).
+- name: Déclarer les règles ET Open désactivées (disable.conf)
+  ansible.builtin.template:
+    src: disable.conf.j2
+    dest: /etc/suricata/disable.conf
+    owner: root
+    group: suricata
+    mode: "0640"
+  register: suricata_disable_conf
+
+- name: Configurer la rotation des journaux (logrotate)
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/suricata
+    owner: root
+    group: root
+    mode: "0644"
+
+# --- Unités systemd -------------------------------------------------------------
+- name: Créer le dossier de surcharge de l'unité suricata.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/suricata.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ordonner Suricata après la préparation de l'interface d'écoute
+  ansible.builtin.template:
+    src: suricata-service-lab.conf.j2
+    dest: /etc/systemd/system/suricata.service.d/lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Suricata
+
+- name: Installer le service et le minuteur de mise à jour des règles
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - lab-suricata-update.service
+    - lab-suricata-update.timer

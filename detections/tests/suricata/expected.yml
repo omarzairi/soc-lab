@@ -1,0 +1,20 @@
+# Résultats attendus du rejeu des pcaps par Suricata (règles locales seulement,
+# detections/suricata/local.rules). Lu par detections/tests/expected.py.
+# Format : <pcap>: [SID attendus]. La comparaison est exacte : un SID absent
+# (détection ratée) ou en trop (faux positif) fait échouer le test.
+port_scan.pcap: [1000001]
+sqli_uri.pcap: [1000002]
+sqli_post.pcap: [1000003]
+ua_sqlmap.pcap: [1000004]
+nikto_scan.pcap: [1000005, 1000012]
+ua_hydra_http.pcap: [1000006]
+ssh_bruteforce.pcap: [1000007]
+syn_flood.pcap: [1000008]
+honeytoken_http.pcap: [1000009]
+reverse_shell.pcap: [1000010]
+ingress_tool.pcap: [1000011]
+# Aucune règle locale ne vise le User-Agent de nmap (Zeek, lui, le signale) :
+# ce pcap vérifie aussi l'absence de faux positif des règles HTTP.
+ua_nmap_nse.pcap: []
+# Trafic légitime : aucune alerte attendue (contrôle des faux positifs).
+benign_browsing.pcap: []

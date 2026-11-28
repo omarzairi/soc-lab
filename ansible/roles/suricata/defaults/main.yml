@@ -1,0 +1,80 @@
+# =============================================================================
+# Rôle suricata : valeurs par défaut (modifiables par l'inventaire).
+# Toutes les variables commencent par « suricata_ » (convention du projet).
+# =============================================================================
+
+# --- Paquet ------------------------------------------------------------------
+# PPA officiel de l'OISF, figé sur la branche 8.0 (config/versions.yml) : il ne
+# publie que des 8.0.x, jamais la 9.0. Exemple : « ppa:oisf/suricata-8.0 ».
+suricata_ppa: "{{ lab_versions.suricata_ppa }}"
+# Empreinte de la clé de signature de ce PPA (API Launchpad, champ
+# signing_key_fingerprint, relevée le 2026-11-28). La clé téléchargée est
+# refusée si son empreinte diffère : protection contre une clé falsifiée.
+# À changer EN MÊME TEMPS que suricata_ppa (chaque PPA a sa propre clé).
+suricata_ppa_key_fingerprint: "121504ADE276E141AD704A75AC10378CF205C960"
+suricata_ppa_keyring: /etc/apt/keyrings/oisf-suricata.asc
+# Version exacte du paquet (ex. « 1:8.0.8-0ubuntu0 »). Vide par défaut : un PPA
+# ne conserve que la DERNIÈRE version publiée, une version exacte deviendrait
+# introuvable à la sortie de la suivante. La stabilité vient du PPA de branche
+# + du blocage « hold » posé après l'installation.
+suricata_package_version: ""
+# Branche attendue : l'installation échoue si une autre version est installée
+# (par exemple la 7.0 d'Ubuntu si le PPA était inaccessible).
+suricata_expected_branch: "8.0"
+
+# --- Réseau ------------------------------------------------------------------
+# Carte d'écoute de la sonde, renommée par le rôle lab_network (sans adresse IP).
+suricata_capture_interface: capture0
+# Réseau protégé (cahier, lot 2.1) : le réseau surveillé du laboratoire.
+suricata_home_net:
+  - 192.168.10.0/24
+# Fils de capture AF_PACKET : « auto » = un par cœur (2 sur la sonde « lite »).
+suricata_af_packet_threads: auto
+
+# --- Fichiers ----------------------------------------------------------------
+suricata_rules_dir: /var/lib/suricata/rules
+suricata_log_dir: /var/log/suricata
+# Groupe qui peut LIRE les journaux : « adm », groupe standard de lecture des
+# journaux sur Ubuntu, auquel le rôle splunk_uf ajoute l'utilisateur splunkfwd
+# (group_vars/sensors.yml, splunk_uf_extra_groups).
+suricata_log_group: adm
+# Dossier de travail des validations « suricata -T » (journaux du test).
+suricata_validate_dir: /var/lib/suricata/validate
+# Règles du laboratoire, lues sur le contrôleur (dépôt monté en /vagrant).
+suricata_local_rules_src: "{{ lab_detections_dir }}/suricata/local.rules"
+
+# --- Détection et journaux ---------------------------------------------------
+# Profil du moteur de détection : « medium » (défaut de Suricata) équilibre
+# mémoire et vitesse ; « low » réduit la mémoire si la sonde manque de RAM.
+suricata_detect_profile: medium
+# Intervalle (secondes) des statistiques écrites dans eve.json (event_type
+# « stats » : paquets capturés, pertes). Le défaut de Suricata (8 s) produirait
+# plus de 10 000 événements par jour dans Splunk ; une minute suffit.
+suricata_stats_interval: 60
+# Graine du Community ID : DOIT être identique dans Zeek (0 par défaut des deux
+# côtés) pour que le même flux porte le même identifiant dans les deux outils.
+suricata_community_id_seed: 0
+
+# --- Réglage des faux positifs (cahier, lot 6.2) ------------------------------
+# Suppressions écrites dans /etc/suricata/threshold.config, par exemple :
+#   - { sid: 1000007, ip: 192.168.10.10, reason: "Tests SSH répétés de l'équipe" }
+# (« track » vaut by_src par défaut ; sans « ip », la règle est réduite au
+# silence pour tout le monde).
+suricata_suppressions: []
+# Règles ET Open désactivées par suricata-update (fichier disable.conf) :
+# SID (« 2013028 »), groupe (« group:emerging-info.rules ») ou expression
+# (« re:^.*ET INFO.*$ »).
+suricata_update_disabled_rules: []
+
+# --- Mise à jour des règles ET Open -------------------------------------------
+# Fréquence du minuteur systemd (format OnCalendar). Il ne fait rien quand le
+# NAT est coupé (aucune route par défaut).
+suricata_update_on_calendar: daily
+# suricata-update teste les nouvelles règles avec « suricata -T » avant de les
+# installer. Ce test charge tout ET Open une seconde fois en mémoire : si la
+# sonde manque de RAM (profil « lite »), le passer à false.
+suricata_update_test: true
+
+# --- Rotation des journaux (logrotate) ----------------------------------------
+suricata_logrotate_rotate: 7
+suricata_logrotate_maxsize: 200M

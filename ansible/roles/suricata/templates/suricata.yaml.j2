@@ -1,0 +1,354 @@
+%YAML 1.1
+---
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+# (Suricata exige que la directive « %YAML 1.1 » et « --- » ouvrent le fichier.)
+#
+# Configuration COMPLÈTE de Suricata 8.0 pour la sonde du laboratoire, écrite
+# à partir du fichier livré par l'OISF (suricata.yaml.in de la branche 8.0)
+# en ne gardant que les sections utiles, chacune expliquée.
+#
+# Pourquoi un fichier complet plutôt qu'un petit fichier « include » qui
+# surchargerait celui du paquet ? Suricata fusionne les listes YAML élément par
+# élément (par position) : surcharger « af-packet » ou « outputs » (des
+# listes) modifierait le mauvais élément ou en laisserait d'autres actifs. Un
+# fichier complet est explicite : tout ce qui est actif est écrit ici. Les
+# options absentes gardent la valeur par défaut compilée dans Suricata.
+#
+# Validé par « suricata -T » avant chaque mise en place (rôle Ansible) et en
+# intégration continue (detections/tests/suricata/run.sh).
+# Documentation : docs/fr/composants/suricata.md.
+suricata-version: "8.0"
+
+##
+## 1. Réseau à protéger
+##
+vars:
+  address-groups:
+    # Réseau surveillé du laboratoire (cahier, lot 2.1) : Kali, la cible et le
+    # leurre. Les règles écrites « -> $HOME_NET » visent ces machines.
+    HOME_NET: "[{{ suricata_home_net | join(',') }}]"
+    # Tout le reste. Le réseau surveillé n'a aucune sortie : en pratique, ce
+    # groupe ne voit que du trafic forgé.
+    EXTERNAL_NET: "!$HOME_NET"
+    # Groupes utilisés par les règles ET Open : ils doivent TOUS exister, sinon
+    # les règles qui les citent ne se chargent pas. Valeurs par défaut d'OISF.
+    HTTP_SERVERS: "$HOME_NET"
+    SMTP_SERVERS: "$HOME_NET"
+    SQL_SERVERS: "$HOME_NET"
+    DNS_SERVERS: "$HOME_NET"
+    TELNET_SERVERS: "$HOME_NET"
+    AIM_SERVERS: "$EXTERNAL_NET"
+    DC_SERVERS: "$HOME_NET"
+    DNP3_SERVER: "$HOME_NET"
+    DNP3_CLIENT: "$HOME_NET"
+    MODBUS_CLIENT: "$HOME_NET"
+    MODBUS_SERVER: "$HOME_NET"
+    ENIP_CLIENT: "$HOME_NET"
+    ENIP_SERVER: "$HOME_NET"
+  port-groups:
+    # Ports cités par les règles ET Open (valeurs par défaut d'OISF).
+    HTTP_PORTS: "80"
+    SHELLCODE_PORTS: "!80"
+    ORACLE_PORTS: 1521
+    SSH_PORTS: 22
+    DNP3_PORTS: 20000
+    MODBUS_PORTS: 502
+    FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+    FTP_PORTS: 21
+    GENEVE_PORTS: 6081
+    VXLAN_PORTS: 4789
+    TEREDO_PORTS: 3544
+    SIP_PORTS: "[5060, 5061]"
+
+##
+## 2. Sorties
+##
+# Dossier des journaux (groupe adm en lecture, voir le rôle).
+default-log-dir: {{ suricata_log_dir }}/
+
+# Statistiques du moteur (paquets capturés, pertes, mémoire) : écrites dans
+# eve.json (event_type « stats ») toutes les {{ suricata_stats_interval }} secondes.
+stats:
+  enabled: yes
+  interval: {{ suricata_stats_interval }}
+
+outputs:
+  # fast.log : une ligne lisible par alerte (« tail -f » pendant une démo).
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+      # Droits du fichier : lecture pour le groupe adm (Splunk UF), pas pour les autres.
+      filemode: 640
+
+  # eve.json : TOUS les événements au format JSON, une ligne par événement.
+  # C'est le fichier envoyé à Splunk (index nids_suricata, sourcetype suricata:eve).
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      filemode: 640
+      # Community ID : identifiant de flux normalisé, calculé de la même façon
+      # par Zeek (conn.log, community_id) : un même flux se retrouve d'un outil
+      # à l'autre dans Splunk. La graine doit être identique des deux côtés.
+      community-id: true
+      community-id-seed: {{ suricata_community_id_seed }}
+      # Pas de mandataire HTTP dans le laboratoire : X-Forwarded-For inutile.
+      xff:
+        enabled: no
+      types:
+        # Alertes, avec leur contexte :
+        #  - app-layer : la transaction HTTP/DNS/TLS qui a déclenché l'alerte ;
+        #  - flow : compteurs du flux (octets, paquets) ;
+        #  - rule.metadata : les métadonnées de la règle (mitre_technique_id…),
+        #    reprises par Splunk (champ mitre_technique_id, contrat § 8.3) ;
+        #  - rule.reference : les liens « reference » (fiche ATT&CK).
+        - alert:
+            metadata:
+              app-layer: true
+              flow: true
+              rule:
+                metadata: true
+                raw: false
+                reference: true
+            tagged-packets: yes
+        # Anomalies de protocole applicatif (requête HTTP mal formée…). Les
+        # anomalies de décodage et de flux TCP, très bavardes, restent coupées.
+        - anomaly:
+            enabled: yes
+            types:
+              decode: no
+              stream: no
+              applayer: yes
+        # Métadonnées des protocoles (même sans alerte) : c'est ce qui permet
+        # de chercher a posteriori dans Splunk.
+        - http:
+            extended: yes
+        - dns
+        - tls:
+            extended: yes
+        # Fichiers transférés (event_type « fileinfo ») avec leur empreinte
+        # SHA-256 : comparable aux empreintes publiées par MISP (lot 9).
+        - files:
+            force-magic: no
+            force-hash: [sha256]
+        - ssh
+        # Un résumé par flux terminé (durée, octets, état TCP).
+        - flow
+        - stats:
+            totals: yes
+            threads: no
+            deltas: no
+
+# Journal de fonctionnement du moteur (démarrage, erreurs) : suricata.log.
+logging:
+  default-log-level: notice
+  default-output-filter:
+  outputs:
+    # Sortie standard, recueillie par journald (journalctl -u suricata).
+    - console:
+        enabled: yes
+    - file:
+        enabled: yes
+        level: info
+        filename: suricata.log
+    - syslog:
+        enabled: no
+
+##
+## 3. Capture
+##
+# AF_PACKET : capture du noyau Linux en anneau mémoire partagé, sans copie
+# inutile ; mode recommandé par l'OISF sous Linux. Le service du paquet lance
+# « suricata --af-packet » : toutes les interfaces ci-dessous sont écoutées.
+af-packet:
+  - interface: {{ suricata_capture_interface }}
+    threads: {{ suricata_af_packet_threads }}
+    # Les fils de capture se partagent le trafic FLUX PAR FLUX (cluster_flow) :
+    # tous les paquets d'une session TCP arrivent au même fil, condition d'un
+    # réassemblage correct.
+    cluster-id: 99
+    cluster-type: cluster_flow
+    # Le noyau réassemble les fragments IP avant de répartir les paquets.
+    defrag: yes
+    tpacket-v3: yes
+    # Pas de vérification des sommes de contrôle : le trafic dupliqué entre VM
+    # porte souvent des sommes non calculées (déchargement vers la carte
+    # virtuelle de l'émetteur). Les vérifier ferait ignorer des sessions
+    # valides. Voir aussi « capture » et « stream » plus bas.
+    checksum-checks: no
+
+capture:
+  # Suricata coupe lui-même les déchargements (GRO, LRO…) de la carte
+  # d'écoute pendant qu'il tourne, en plus du service lab-capture-offload du
+  # rôle sensor_capture : un paquet réassemblé par la carte fausserait l'analyse.
+  disable-offloading: true
+  # Équivalent de « -k none » : aucune vérification des sommes de contrôle.
+  checksum-validation: none
+
+# Lecture de fichiers pcap (tests et rejeu de captures) : vérification
+# automatique des sommes de contrôle.
+pcap-file:
+  checksum-checks: auto
+
+##
+## 4. Analyse des protocoles applicatifs
+##
+# Les protocoles absents de cette liste gardent leur valeur par défaut
+# (analyseur actif). On règle ceux qui comptent pour le laboratoire et on coupe
+# les protocoles industriels, que l'OISF désactive aussi par défaut.
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+      libhtp:
+        default-config:
+          # Le serveur cible est un Apache sous Linux ; IDS = normalisation neutre.
+          personality: IDS
+          # Taille maximale de corps de requête/réponse conservée pour
+          # l'inspection (règle 1000003 : injection SQL dans un formulaire).
+          request-body-limit: 100 KiB
+          response-body-limit: 100 KiB
+          request-body-minimal-inspect-size: 32 KiB
+          request-body-inspect-window: 4 KiB
+          response-body-minimal-inspect-size: 40 KiB
+          response-body-inspect-window: 16 KiB
+          response-body-decompress-layer-limit: 2
+          http-body-inline: auto
+          double-decode-path: no
+          double-decode-query: no
+    tls:
+      enabled: yes
+      detection-ports:
+        dp: 443
+    ssh:
+      enabled: yes
+    dns:
+      tcp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+      udp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+    smtp:
+      enabled: yes
+    ftp:
+      enabled: yes
+    imap:
+      enabled: detection-only
+    pgsql:
+      enabled: no
+    modbus:
+      enabled: no
+    dnp3:
+      enabled: no
+    enip:
+      enabled: no
+
+##
+## 5. Moteur
+##
+# Sonde passive (aucune adresse IP sur la carte d'écoute) : jamais de
+# réponse active (reject) envoyée sur le réseau.
+host-mode: sniffer-only
+
+security:
+  # Interdit à Suricata de créer des processus (protection en cas de faille).
+  limit-noproc: true
+  landlock:
+    enabled: no
+
+# Socket de commande /run/suricata/suricata-command.socket, utilisé par
+# « suricatasc » : arrêt propre du service, « reload-rules » après une mise à
+# jour (suricata-update, export MISP du lot 9), statistiques du jeu de règles
+# (« ruleset-stats », vérification ansible/playbooks/verify/nids.yml).
+unix-command:
+  enabled: yes
+
+# Mot-clé historique « uricontent » encore présent dans de vieilles règles.
+legacy:
+  uricontent: enabled
+
+# Réassemblage des fragments IP (valeurs par défaut d'OISF).
+defrag:
+  memcap: 32 MiB
+  hash-size: 65536
+  trackers: 65535
+  max-frags: 65535
+  prealloc: yes
+  timeout: 60
+
+# Table des flux. memcap = plafond, pas une réservation : la sonde du profil
+# « lite » (2 Go) en a largement assez pour le trafic du laboratoire.
+flow:
+  memcap: 128 MiB
+  hash-size: 65536
+  prealloc: 10000
+  emergency-recovery: 30
+
+# Suivi et réassemblage des sessions TCP.
+stream:
+  memcap: 64 MiB
+  # Pas de rejet des segments à somme de contrôle fausse (voir af-packet).
+  checksum-validation: no
+  inline: auto
+  reassembly:
+    memcap: 256 MiB
+    # Premiers 1 Mio de chaque sens d'une session : largement assez pour les
+    # requêtes HTTP, bannières SSH et poignées de main TLS.
+    depth: 1 MiB
+    toserver-chunk-size: 2560
+    toclient-chunk-size: 2560
+    randomize-chunk-size: yes
+
+host:
+  hash-size: 4096
+  prealloc: 1000
+  memcap: 32 MiB
+
+detect:
+  # Profil « {{ suricata_detect_profile }} » : compromis mémoire/vitesse.
+  profile: {{ suricata_detect_profile }}
+  custom-values:
+    toclient-groups: 3
+    toserver-groups: 25
+  sgh-mpm-context: auto
+  # Cache disque des automates Hyperscan : redémarrages bien plus rapides.
+  sgh-mpm-caching: yes
+  sgh-mpm-caching-path: /var/lib/suricata/cache/sgh
+  prefilter:
+    default: mpm
+  # Mémoire des seuils (threshold, detection_filter) de nos règles.
+  thresholds:
+    hash-size: 16384
+    memcap: 16 MiB
+
+# Algorithmes de recherche de motifs : « auto » choisit Hyperscan (paquet
+# compilé avec, sur amd64), le plus rapide.
+mpm-algo: auto
+spm-algo: auto
+
+threading:
+  set-cpu-affinity: no
+
+##
+## 6. Règles
+##
+default-rule-path: {{ suricata_rules_dir }}
+rule-files:
+  # ET Open + règles d'événements de Suricata, gérés par suricata-update.
+  - suricata.rules
+  # Règles du laboratoire (detections/suricata/local.rules, SID 1000001+).
+  - local.rules
+  # Indicateurs exportés de MISP (lot 9) ; fichier vide sinon, mais toujours
+  # présent : un fichier listé ici et absent empêche le démarrage.
+  - misp.rules
+
+# Classes d'alerte (classtype -> priorité). Le fichier du paquet contient
+# aussi les classes propres à ET Open (credential-theft, command-and-control…).
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+# Suppressions de faux positifs (variable suricata_suppressions du rôle).
+threshold-file: /etc/suricata/threshold.config

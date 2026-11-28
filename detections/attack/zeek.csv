@@ -1,0 +1,7 @@
+source,detection_id,detection_name,technique_id,technique_name,tactic
+zeek,SOCLab::Port_Scan,Scan de ports (ports distincts par cible),T1046,Network Service Discovery,discovery
+zeek,SOCLab::SSH_Bruteforce,Brute force SSH (sessions par source),T1110.001,Password Guessing,credential-access
+zeek,SSH::Password_Guessing,Devinette de mots de passe SSH (heuristique Zeek),T1110.001,Password Guessing,credential-access
+zeek,SOCLab::HTTP_Attack_Tool,Outil d'attaque web (User-Agent),T1190,Exploit Public-Facing Application,initial-access|reconnaissance
+zeek,SOCLab::SQL_Injection,Injection SQL dans une requête HTTP,T1190,Exploit Public-Facing Application,initial-access
+zeek,HTTP::SQL_Injection_Attacker,Injections SQL répétées (script Zeek intégré),T1190,Exploit Public-Facing Application,initial-access

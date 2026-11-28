@@ -1,0 +1,12 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Complément de l'unité du paquet (/usr/lib/systemd/system/suricata.service),
+# sans la remplacer : « systemctl cat suricata » affiche les deux.
+[Unit]
+# La carte d'écoute doit être prête avant que Suricata l'ouvre : déchargements
+# coupés et mode promiscuité, posés par lab-capture-offload.service (rôle
+# sensor_capture). « Wants » plutôt que « Requires » : si ce service échoue,
+# Suricata démarre quand même (la capture fonctionne, moins bien) au lieu de
+# laisser la sonde aveugle.
+After=lab-capture-offload.service
+Wants=lab-capture-offload.service

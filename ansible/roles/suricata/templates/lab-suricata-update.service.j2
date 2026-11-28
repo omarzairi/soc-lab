@@ -1,0 +1,23 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Mise à jour des règles ET Open, lancée par lab-suricata-update.timer.
+# À la main : « systemctl start lab-suricata-update.service », puis
+# « journalctl -u lab-suricata-update » pour le résultat.
+[Unit]
+Description=Mise a jour des regles Suricata ET Open (si le NAT est actif)
+Documentation=https://docs.suricata.io/en/suricata-8.0.0/rule-management/suricata-update.html
+After=network-online.target suricata.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Condition : une route par défaut existe, donc l'interface NAT est active.
+# Après « lab isolate » il n'y en a plus : le service est simplement ignoré
+# (ni échec ni tentative de connexion vers l'extérieur).
+ExecCondition=/bin/sh -c 'ip -4 route show default | grep -q .'
+# suricata-update télécharge, teste (suricata -T) puis recharge Suricata via
+# « reload-command » (/etc/suricata/update.yaml) si les règles ont changé.
+ExecStart=/usr/bin/suricata-update{{ '' if suricata_update_test else ' --no-test' }}
+# Basse priorité : la capture reste prioritaire pendant la mise à jour.
+Nice=10
+IOSchedulingClass=idle
