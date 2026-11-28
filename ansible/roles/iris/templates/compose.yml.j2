@@ -5,7 +5,9 @@ services:
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     restart: unless-stopped
-    mem_limit: 256m
+    # Seuil d'alarme mémoire par défaut : 40 % de la mémoire vue ; à 256 Mo
+    # (≈ 102 Mo de seuil) le nœud bloquerait les publications de Celery.
+    mem_limit: 512m
 
   db:
     image: ghcr.io/dfir-iris/iriswebapp_db:{{ lab_versions.iris }}

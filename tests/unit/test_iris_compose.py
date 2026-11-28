@@ -60,3 +60,10 @@ def test_nginx_runs_as_www_data_and_can_read_the_tls_key():
     nginx = services()["nginx"]
     assert "/etc/lab/pki/host.key:/www/certs/host.key:ro" in nginx["volumes"]
     assert nginx["group_add"] == ["2900"]
+
+
+def test_rabbitmq_has_room_above_its_memory_watermark():
+    # Seuil d'alarme par défaut : 40 % de la mémoire vue par RabbitMQ ; avec
+    # 256 Mo (≈ 102 Mo de seuil) le nœud bloque les publications de Celery.
+    limit = services()["rabbitmq"]["mem_limit"]
+    assert limit.endswith("m") and int(limit[:-1]) >= 512
