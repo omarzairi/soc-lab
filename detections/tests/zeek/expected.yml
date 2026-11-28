@@ -1,0 +1,20 @@
+# Notices SOCLab attendues quand Zeek analyse chaque pcap avec les scripts de
+# detections/zeek/site/. Lu par detections/tests/expected.py.
+# Format : <pcap>: ["SOCLab::<notice>", ...]. Comparaison exacte sur les
+# notices du module SOCLab (les notices intégrées de Zeek sont ignorées).
+port_scan.pcap: ["SOCLab::Port_Scan"]
+sqli_uri.pcap: ["SOCLab::SQL_Injection"]
+sqli_post.pcap: ["SOCLab::SQL_Injection"]
+ua_sqlmap.pcap: ["SOCLab::HTTP_Attack_Tool"]
+nikto_scan.pcap: ["SOCLab::HTTP_Attack_Tool"]
+ua_hydra_http.pcap: ["SOCLab::HTTP_Attack_Tool"]
+ua_nmap_nse.pcap: ["SOCLab::HTTP_Attack_Tool"]
+ssh_bruteforce.pcap: ["SOCLab::SSH_Bruteforce"]
+# Les comportements suivants sont couverts par Suricata (règles 1000008 à
+# 1000011) ; Zeek les journalise (conn.log, http.log) sans notice.
+syn_flood.pcap: []
+honeytoken_http.pcap: []
+reverse_shell.pcap: []
+ingress_tool.pcap: []
+# Trafic légitime : aucune notice attendue (contrôle des faux positifs).
+benign_browsing.pcap: []

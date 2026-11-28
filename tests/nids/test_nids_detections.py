@@ -9,6 +9,7 @@ pcaps, par detections/tests/suricata/run.sh et detections/tests/zeek/run.sh.
 from __future__ import annotations
 
 import csv
+import importlib.util
 import re
 from pathlib import Path
 
@@ -247,3 +248,34 @@ def test_zeek_attack_csv_matches_notices():
         assert row["source"] == "zeek"
         assert re.fullmatch(r"T\d{4}(\.\d{3})?", row["technique_id"])
         assert set(row["tactic"].split("|")) <= TACTICS
+
+
+# --- Pcaps et résultats attendus ---------------------------------------------
+
+TESTS = DETECTIONS / "tests"
+
+
+def expected(engine: str) -> dict[str, set[str]]:
+    """Lit expected.yml avec le même analyseur que run.sh (expected.py)."""
+    spec = importlib.util.spec_from_file_location("expected", TESTS / "expected.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load(TESTS / engine / "expected.yml")
+
+
+@pytest.mark.parametrize("engine", ["suricata", "zeek"])
+def test_expectations_cover_exactly_the_committed_pcaps(engine):
+    pcaps = {path.name for path in (TESTS / "pcaps").glob("*.pcap")}
+    assert set(expected(engine)) == pcaps
+
+
+def test_every_suricata_rule_is_exercised_by_a_pcap(rules):
+    exercised = set().union(*expected("suricata").values())
+    assert {str(sid(rule)) for rule in rules} == exercised
+    assert expected("suricata")["benign_browsing.pcap"] == set()
+
+
+def test_every_zeek_notice_is_exercised_by_a_pcap():
+    exercised = set().union(*expected("zeek").values())
+    assert zeek_notices() == exercised
+    assert expected("zeek")["benign_browsing.pcap"] == set()
