@@ -1,0 +1,104 @@
+# =============================================================================
+# Rôle common : socle commun à toutes les VMs du laboratoire.
+#   - fuseau horaire UTC (corrélation entre machines) ;
+#   - /etc/hosts généré depuis config/lab.yml (pas de serveur DNS) ;
+#   - paquets de base et mise à niveau initiale, seulement quand le NAT est
+#     disponible (une VM isolée n'a pas d'accès aux dépôts) ;
+#   - SSH durci, journal persistant, tâches apt automatiques désactivées.
+# =============================================================================
+- name: Déterminer si la machine a un accès réseau sortant (NAT actif)
+  ansible.builtin.set_fact:
+    common_online: "{{ ansible_facts['default_ipv4']['gateway'] is defined }}"
+
+- name: Régler le fuseau horaire sur UTC
+  community.general.timezone:
+    name: Etc/UTC
+
+- name: Créer le dossier de configuration du laboratoire
+  ansible.builtin.file:
+    path: "{{ lab_etc_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Générer /etc/hosts depuis la topologie du laboratoire
+  ansible.builtin.template:
+    src: hosts.j2
+    dest: /etc/hosts
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Désactiver les mises à jour apt automatiques (versions épinglées, verrous apt)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  when: ansible_facts['distribution'] == 'Ubuntu'
+
+- name: Mettre à jour le cache apt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: common_online
+
+- name: Vérifier si la mise à niveau initiale a déjà eu lieu
+  ansible.builtin.stat:
+    path: "{{ lab_etc_dir }}/.upgraded"
+  register: common_upgraded
+
+- name: Mettre à niveau tous les paquets (premier provisionnement seulement)
+  ansible.builtin.apt:
+    upgrade: dist
+  when:
+    - common_online
+    - common_full_upgrade | bool
+    - not common_upgraded.stat.exists
+  tags: [upgrade]
+
+- name: Noter que la mise à niveau initiale est faite
+  ansible.builtin.copy:
+    content: "Mise à niveau initiale effectuée par Ansible (rôle common).\n"
+    dest: "{{ lab_etc_dir }}/.upgraded"
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_online
+  tags: [upgrade]
+
+- name: Installer les outils de base
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+  when: common_online
+
+- name: Créer le dossier des fragments de journald
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Conserver le journal systemd entre les redémarrages
+  ansible.builtin.template:
+    src: journald-lab.conf.j2
+    dest: /etc/systemd/journald.conf.d/10-lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer journald
+
+- name: Durcir le serveur SSH
+  ansible.builtin.template:
+    src: sshd-lab.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-lab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Redémarrer SSH

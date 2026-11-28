@@ -1,0 +1,17 @@
+# Géré par Ansible (rôle common) : ne pas modifier à la main.
+# Fragment lu AVANT les autres (préfixe 10-) : pour sshd, la première valeur
+# rencontrée l'emporte, ce fichier fixe donc la politique du laboratoire.
+
+# Administration par clé uniquement (clé du laboratoire installée par Vagrant).
+{% if common_sshd_password_authentication | bool %}
+# EXCEPTION VOLONTAIRE (cible) : les scénarios S2 (brute force Hydra) et S4
+# (compte compromis) exigent l'authentification par mot de passe.
+PasswordAuthentication yes
+{% else %}
+PasswordAuthentication no
+{% endif %}
+KbdInteractiveAuthentication no
+# Jamais de connexion directe en root : on passe par sudo, qui est journalisé.
+PermitRootLogin no
+# Pas d'affichage graphique déporté (surface d'attaque inutile).
+X11Forwarding no

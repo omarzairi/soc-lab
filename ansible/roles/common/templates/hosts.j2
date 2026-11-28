@@ -1,0 +1,11 @@
+# Géré par Ansible (rôle common) : ne pas modifier à la main.
+# Résolution des noms du laboratoire, générée depuis config/lab.yml.
+# <vm> et <vm>.socmgmt = réseau de gestion SOC ; <vm>.admin = administration ;
+# <vm>.monitored = réseau surveillé (Kali n'a que celui-ci : « kali » y pointe).
+127.0.0.1   localhost
+127.0.1.1   {{ inventory_hostname }}
+::1         localhost ip6-localhost ip6-loopback
+
+{% for entry in lab_hosts_entries %}
+{{ '%-15s' | format(entry[0]) }} {{ entry[1] | join(' ') }}
+{% endfor %}

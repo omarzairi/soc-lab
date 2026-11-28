@@ -1,0 +1,6 @@
+# Géré par Ansible (rôle common) : ne pas modifier à la main.
+[Journal]
+# Journal sur disque : les traces d'un incident survivent à un redémarrage.
+Storage=persistent
+# Borne l'espace disque utilisé (VMs à disque limité).
+SystemMaxUse={{ common_journald_max_use }}
