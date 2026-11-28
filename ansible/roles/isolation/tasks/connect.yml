@@ -33,6 +33,22 @@
   register: isolation_operstate
   changed_when: false
 
+# Second contrôle juste avant de rouvrir : une campagne a pu démarrer pendant
+# les tâches précédentes.
+- name: Revérifier le verrou juste avant de rétablir le NAT
+  ansible.builtin.stat:
+    path: "{{ lab_state_dir }}/attack.lock"
+  register: isolation_lock_again
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Refuser la reconnexion si une campagne vient de démarrer
+  ansible.builtin.assert:
+    that: not isolation_lock_again.stat.exists
+    fail_msg: "Une campagne d'attaque vient de démarrer (.lab/attack.lock) : reconnexion annulée."
+  run_once: true
+
 - name: Réactiver l'interface NAT
   ansible.builtin.command: ip link set dev {{ isolation_nat_iface }} up
   changed_when: true
