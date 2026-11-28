@@ -16,10 +16,12 @@ misp_headers:
   Authorization: "{{ misp_admin_key }}"
   Accept: application/json
 # Charge utile de démonstration (lot 8) : son empreinte est un indicateur.
+# rstrip=False : le lookup retire sinon le saut de ligne final, et l'empreinte
+# ne serait plus celle du fichier transféré.
 misp_payload_path: "{{ lab_repo_dir }}/purple/payloads/lab-implant.sh"
 misp_payload_attribute: >-
   {{ [{'type': 'sha256', 'category': 'Payload delivery', 'to_ids': true, 'comment': 'lab-implant.sh (T1105)',
-       'value': lookup('ansible.builtin.file', misp_payload_path) | hash('sha256')}]
+       'value': lookup('ansible.builtin.file', misp_payload_path, rstrip=False) | hash('sha256')}]
      if lookup('ansible.builtin.fileglob', misp_payload_path) else [] }}
 # Campagne d'adversaire du laboratoire, décrite en code.
 misp_campaign:
