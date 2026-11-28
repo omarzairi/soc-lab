@@ -1,0 +1,6 @@
+# Remarques et corrections de l'équipe, fusionnées dans le registre (L4).
+# Clé = identifiant du scénario. Exemple :
+# S1:
+#   remarques: "Détecté par Suricata et Zeek en moins de 10 s."
+#   corrections: "Seuil de la règle 1000001 abaissé de 30 à 20 SYN."
+{}

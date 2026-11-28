@@ -1,0 +1,12 @@
+# S1 (cahier) : reconnaissance par scan de ports puis détection de versions.
+id: S1
+name: Scan de ports et de services (nmap)
+description: Balayage SYN des 1024 premiers ports puis identification des services.
+techniques: [T1046]
+steps:
+  - { on: kali, run: "sudo nmap -sS -T4 -p 1-1024 192.168.10.20", timeout: 300 }
+  - { on: kali, run: "sudo nmap -sV -p 22,80 192.168.10.20", timeout: 300 }
+expected:
+  - { name: Suricata 1000001 scan SYN, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000001 src=192.168.10.10", min_count: 1 }
+  - { name: Zeek SOCLab::Port_Scan, source: zeek, search: "index=nids_zeek sourcetype=zeek:notice note=\"SOCLab::Port_Scan\"", min_count: 1 }
+  - { name: Alerte SOC-ALR-01, source: splunk, search: "index=_audit action=alert_fired ss_name=\"SOC-ALR-01 Scan de ports\"", min_count: 1 }

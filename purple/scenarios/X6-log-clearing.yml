@@ -1,0 +1,10 @@
+# Effacement de traces : troncature d'un journal (fichier de test dédié).
+id: X6
+name: Journal effacé
+techniques: [T1070.002]
+steps:
+  - { on: target, run: "echo trace | sudo tee /var/log/lab-test.log >/dev/null && sudo truncate -s 0 /var/log/lab-test.log" }
+expected:
+  - { name: Wazuh 100110 effacement de journal, source: wazuh, search: "index=hids_wazuh rule_id=100110", min_count: 1 }
+cleanup:
+  - { on: target, run: "sudo rm -f /var/log/lab-test.log" }

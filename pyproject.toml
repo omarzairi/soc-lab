@@ -22,6 +22,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 "tests/**" = ["E501"]
 # Définitions de panneaux : une ligne = un panneau (titre, description, SPL).
 "dashboards/grafana/build.py" = ["E501"]
+# Messages en français affichés à l'opérateur : gardés sur une ligne.
+"purple/**" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

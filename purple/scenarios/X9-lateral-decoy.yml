@@ -1,0 +1,10 @@
+# Lot 9 : mouvement latéral attiré vers le leurre avec les identifiants volés.
+id: X9
+name: Mouvement latéral vers le leurre (backup01)
+techniques: [T1021.004]
+requires_lot: deception
+steps:
+  - { on: kali, run: "sshpass -p 'Backup2026!' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null backup@192.168.10.30 'uname -a; cat /etc/passwd; ls /srv/backups' ; true", timeout: 60 }
+expected:
+  - { name: Cowrie connexion réussie, source: cowrie, search: "index=deception eventid=cowrie.login.success", min_count: 1 }
+  - { name: Wazuh 100121 leurre, source: wazuh, search: "index=hids_wazuh rule_id IN (100121, 100122)", min_count: 1 }

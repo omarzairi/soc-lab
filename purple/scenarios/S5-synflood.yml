@@ -1,0 +1,10 @@
+# S5 (cahier) : inondation SYN LIMITÉE vers la seule cible : 10 paquets/s
+# pendant 30 s (300 paquets au plus), jamais --flood.
+id: S5
+name: Inondation SYN limitée (hping3)
+description: 300 SYN vers le port 80 de la cible, un toutes les 100 ms.
+techniques: [T1498.001]
+steps:
+  - { on: kali, run: "sudo timeout 45 hping3 -S -p 80 -i u100000 -c 300 192.168.10.20", timeout: 60 }
+expected:
+  - { name: Suricata 1000008 inondation SYN, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000008", min_count: 1 }

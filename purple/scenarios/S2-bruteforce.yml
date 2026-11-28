@@ -1,0 +1,14 @@
+# S2 (cahier) : brute force SSH avec Hydra et une petite liste de mots de
+# passe ; le bon (azerty123, compte webadmin volontairement faible) est vers
+# la fin de la liste : il y a d'abord une quarantaine d'échecs.
+id: S2
+name: Brute force SSH (Hydra)
+description: 4 connexions parallèles, arrêt au premier mot de passe trouvé.
+techniques: [T1110.001]
+steps:
+  - { on: kali, run: "hydra -l webadmin -P /opt/purple/wordlists/ssh-passwords.txt -t 4 -f -W 1 ssh://192.168.10.20", timeout: 600 }
+expected:
+  - { name: Wazuh 100100 brute force, source: wazuh, search: "index=hids_wazuh rule_id=100100 src=192.168.10.10", min_count: 1 }
+  - { name: Suricata 1000007 rafale SSH, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000007", min_count: 1 }
+  - { name: Zeek détection SSH, source: zeek, search: "index=nids_zeek sourcetype=zeek:notice note IN (\"SSH::Password_Guessing\", \"SOCLab::SSH_Bruteforce\")", min_count: 1 }
+  - { name: Corrélation SOC-COR-01 (si S1 avant), source: splunk, search: "index=_audit action=alert_fired ss_name=\"SOC-COR-01 Scan puis brute force\"", min_count: 1, technique: T1110.001 }
