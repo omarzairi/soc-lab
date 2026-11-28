@@ -116,7 +116,12 @@ switch ($Command) {
     'up' { exit (Invoke-LabUp -RepoRoot $RepoRoot -SizeProfile $SizeProfile -Only $Only -ArtifactsPath $ArtifactsPath) }
     'halt' { exit (Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('halt')) }
     'status' { exit (Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('status')) }
-    'destroy' { exit (Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('destroy', '--force')) }
+    'destroy' {
+        $rc = Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('destroy', '--force')
+        # Le contrôleur recréé aura une nouvelle clé d'hôte SSH.
+        if ($rc -eq 0) { Remove-Item (Join-Path $RepoRoot '.lab\ssh\known_hosts') -ErrorAction SilentlyContinue }
+        exit $rc
+    }
     'ssh' {
         if (-not $first) { Show-Usage; exit 2 }
         exit (Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments (@('ssh') + $positional.ToArray()))
