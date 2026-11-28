@@ -17,15 +17,19 @@ LOG=/var/ossec/logs/active-responses.log
 PROTECTED=({% for net in wazuh_agent_protected_networks %}"{{ net }}" {% endfor %}"127.0.0.0/8")
 
 log() { printf '%s lab-block: %s\n' "$(date -u '+%Y/%m/%d %H:%M:%S')" "$*" >> "$LOG"; }
+# Valeur reçue, rendue inoffensive pour le journal (pas de saut de ligne ni
+# de fausse ligne injectée), tronquée.
+clean() { local v="${1//[^A-Za-z0-9.:_-]/?}"; printf '%s' "${v:0:64}"; }
 
 # Vrai si l'adresse $1 appartient au réseau $2 (a.b.c.d/n).
 in_network() {
   local ip="$1" net="${2%/*}" bits="${2#*/}" a b c d e f g h
   IFS=. read -r a b c d <<< "$ip"
   IFS=. read -r e f g h <<< "$net"
-  local ipn=$(( (a << 24) | (b << 16) | (c << 8) | d ))
-  local netn=$(( (e << 24) | (f << 16) | (g << 8) | h ))
-  local mask=$(( bits == 0 ? 0 : (0xFFFFFFFF << (32 - bits)) & 0xFFFFFFFF ))
+  # 10# : toujours en base 10 (bash lirait « 020 » en octal).
+  local ipn=$(( (10#$a << 24) | (10#$b << 16) | (10#$c << 8) | 10#$d ))
+  local netn=$(( (10#$e << 24) | (10#$f << 16) | (10#$g << 8) | 10#$h ))
+  local mask=$(( 10#$bits == 0 ? 0 : (0xFFFFFFFF << (32 - 10#$bits)) & 0xFFFFFFFF ))
   (( (ipn & mask) == (netn & mask) ))
 }
 
@@ -36,12 +40,16 @@ case "$action" in
   add)
     ip=$(jq -r '.parameters.extra_args[1] // empty' <<< "$input")
     ttl=$(jq -r '.parameters.extra_args[2] // "300"' <<< "$input")
-    if ! [[ "$ip" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] \
-       || (( BASH_REMATCH[1] > 255 || BASH_REMATCH[2] > 255 || BASH_REMATCH[3] > 255 || BASH_REMATCH[4] > 255 )); then
-      log "refus : adresse invalide « $ip »"; exit 1
+    # Octets de 0 à 255 SANS zéro initial : « 192.168.020.5 » serait lu en
+    # octal par bash et échapperait au contrôle des réseaux protégés.
+    octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+    if ! [[ "$ip" =~ ^$octet\.$octet\.$octet\.$octet$ ]]; then
+      log "refus : adresse invalide « $(clean "$ip") »"; exit 1
     fi
-    if ! [[ "$ttl" =~ ^[0-9]+$ ]] || (( ttl < 1 || ttl > 86400 )); then
-      log "refus : durée invalide « $ttl »"; exit 1
+    # Au plus 5 chiffres avant tout calcul : un nombre énorme déborderait
+    # l'arithmétique de bash (2^64 + 300 vaudrait 300).
+    if ! [[ "$ttl" =~ ^[1-9][0-9]{0,4}$ ]] || (( 10#$ttl > 86400 )); then
+      log "refus : durée invalide « $(clean "$ttl") »"; exit 1
     fi
     for net in "${PROTECTED[@]}"; do
       if in_network "$ip" "$net"; then log "refus : $ip appartient au réseau protégé $net"; exit 1; fi
@@ -54,6 +62,6 @@ case "$action" in
     log "levée de tous les blocages"
     ;;
   *)
-    log "refus : action inconnue « $action »"; exit 1
+    log "refus : action inconnue « $(clean "$action") »"; exit 1
     ;;
 esac
