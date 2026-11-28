@@ -1,0 +1,13 @@
+# Géré par Ansible (rôle splunk_uf) : ne pas modifier à la main.
+[tcpout]
+defaultGroup = lab_indexer
+
+# Envoi à l'indexeur en TLS MUTUEL : le forwarder vérifie le certificat et le
+# nom de l'indexeur, et présente le sien (même ICP). useACK : l'indexeur
+# accuse réception, aucun événement n'est perdu si la liaison coupe.
+[tcpout:lab_indexer]
+server = {{ splunk_uf_indexer }}
+clientCert = {{ lab_pki_host_pem }}
+sslVerifyServerCert = true
+sslVerifyServerName = true
+useACK = true

@@ -1,0 +1,8 @@
+splunk_uf_home: /opt/splunkforwarder
+splunk_uf_artifact: "{{ lab_artifacts['splunk-forwarder'] }}"
+# Fichiers à collecter (liste de {path, index, sourcetype}), déclarés par le
+# groupe producteur dans group_vars (sensors, wazuh_manager, decoys).
+splunk_uf_monitors: []
+# Groupes Unix donnant la lecture des journaux (ex. « wazuh », « adm »).
+splunk_uf_extra_groups: []
+splunk_uf_indexer: "splunk.socmgmt:9997"
