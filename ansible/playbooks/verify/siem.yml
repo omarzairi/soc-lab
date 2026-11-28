@@ -17,8 +17,10 @@
         search: "| tstats count where index=nids_zeek earliest=-60m"
       - name: alertes Wazuh récentes
         search: "| tstats count where index=hids_wazuh earliest=-60m"
-      - name: champs normalisés Suricata (src, dest, signature, severity, rule_id)
-        search: "search index=nids_suricata event_type=alert earliest=-24h | where isnotnull(src) AND isnotnull(dest) AND isnotnull(signature) AND isnotnull(severity) AND isnotnull(rule_id) | stats count"
+      # Événements ordinaires (flux, HTTP) : un laboratoire neuf n'a encore
+      # aucune alerte Suricata (le trafic de vérification n'en déclenche pas).
+      - name: champs normalisés Suricata (src, dest, transport, agent)
+        search: "search index=nids_suricata event_type IN (flow, http) earliest=-24h | where isnotnull(src) AND isnotnull(dest) AND isnotnull(transport) AND isnotnull(agent) | stats count"
       - name: champs normalisés Zeek (src, dest, transport)
         search: "search index=nids_zeek sourcetype=zeek:conn earliest=-24h | where isnotnull(src) AND isnotnull(dest) AND isnotnull(transport) | stats count"
       - name: champs normalisés Wazuh (signature, rule_id, severity, agent)
@@ -87,6 +89,40 @@
       loop: "{{ verify_data.results }}"
       loop_control:
         label: "{{ item.item.name }}"
+
+    # Les champs propres aux alertes (signature, severity, rule_id) ne sont
+    # contrôlés que s'il y a des alertes : aucune alerte n'est un état normal
+    # avant le premier scénario, une alerte mal normalisée ne l'est jamais.
+    - name: Compter les alertes Suricata et celles qui sont normalisées
+      ansible.builtin.uri:
+        url: "{{ verify_api }}/services/search/jobs"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          search: >-
+            search index=nids_suricata event_type=alert earliest=-24h
+            | eval normalized=if(isnotnull(src) AND isnotnull(dest) AND isnotnull(signature)
+            AND isnotnull(severity) AND isnotnull(rule_id), 1, 0)
+            | stats count as alerts, sum(normalized) as normalized
+          exec_mode: oneshot
+          output_mode: json
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_alerts
+      no_log: true
+
+    - name: Exiger que chaque alerte Suricata soit normalisée
+      ansible.builtin.assert:
+        that: verify_alert_counts.alerts | default(0) | int == verify_alert_counts.normalized | default(0) | int
+        fail_msg: >-
+          {{ verify_alert_counts.alerts | default(0) }} alertes Suricata, dont
+          {{ verify_alert_counts.normalized | default(0) }} avec src, dest,
+          signature, severity et rule_id (TA-soc-lab, props.conf).
+        success_msg: "{{ verify_alert_counts.alerts | default(0) }} alertes Suricata, toutes normalisées."
+      vars:
+        verify_alert_counts: "{{ verify_alerts.json.results | first | default({}) }}"
 
     - name: Lister les recherches de l'application soc_lab
       ansible.builtin.uri:
