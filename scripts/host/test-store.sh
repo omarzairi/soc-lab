@@ -47,6 +47,7 @@ assert 'python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$catalog" 2>
 
 # (d) L'URL se décode exactement vers le vrai chemin.
 # Chaque %XX devient \xXX, que printf %b retransforme en octet.
+# shellcheck disable=SC2001  # remplacement avec groupe capturé : impossible avec ${var//…}
 decoded=$(printf '%b' "$(sed 's/%\([0-9A-F][0-9A-F]\)/\\x\1/g' <<< "${url#file://}")")
 assert '[[ "$decoded" == "$(realpath "$box")" ]]' 'URL -> chemin local identique'
 
