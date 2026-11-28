@@ -1,0 +1,26 @@
+# =============================================================================
+# Rôle chrony : une seule horloge de référence pour tout le laboratoire
+# (cahier, lot 1.3). La corrélation entre sources et la mesure du délai de
+# détection exigent des horloges cohérentes à quelques millisecondes près.
+# Le contrôleur sert l'heure sur le réseau d'administration et continue de la
+# servir une fois isolé (« local stratum 10 »).
+# =============================================================================
+- name: Installer chrony
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+
+- name: Configurer chrony (serveur sur le contrôleur, client ailleurs)
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer chrony
+
+- name: Démarrer chrony au démarrage
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: started
+    enabled: true

@@ -1,0 +1,24 @@
+# Géré par Ansible (rôle chrony) : ne pas modifier à la main.
+{% if inventory_hostname == chrony_lab_server %}
+# --- Serveur de temps du laboratoire ---
+# Source amont quand le NAT est actif (provisionnement).
+pool {{ chrony_upstream_pool }} iburst maxsources 4
+# Une fois isolé, le contrôleur reste la référence (strate 10 = « horloge
+# locale de confiance moyenne ») : les clients restent synchronisés ENTRE EUX,
+# ce qui suffit à la corrélation.
+local stratum 10
+# Seul le réseau d'administration peut interroger ce serveur.
+allow {{ lab_networks.admin.cidr }}
+{% else %}
+# --- Client : uniquement l'horloge du contrôleur, par le réseau d'administration ---
+# minpoll/maxpoll courts : convergence rapide après un démarrage de VM.
+server {{ lab_ips[chrony_lab_server].admin }} iburst prefer minpoll 4 maxpoll 6
+{% endif %}
+
+# Corrige d'un coup un grand écart (VM restaurée depuis un instantané) lors
+# des 3 premières mesures, puis ajuste en douceur.
+makestep 1 3
+# Recopie l'heure système dans l'horloge matérielle virtuelle.
+rtcsync
+driftfile /var/lib/chrony/chrony.drift
+logdir /var/log/chrony

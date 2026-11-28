@@ -1,0 +1,4 @@
+# Serveurs publics interrogés par le contrôleur quand le NAT est actif.
+chrony_upstream_pool: ntp.ubuntu.com
+# Machine qui sert l'heure à tout le laboratoire.
+chrony_lab_server: controller
