@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle kali) : serveur HTTP du scénario T1105, lancé et
+# arrêté par le lanceur purple, jamais au démarrage. Écoute seulement sur
+# l'adresse du réseau surveillé.
+[Unit]
+Description=Serveur HTTP de démonstration (scénario T1105)
+
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 8080 --bind {{ lab_nics.monitored }} --directory /opt/purple/payloads
+DynamicUser=yes
