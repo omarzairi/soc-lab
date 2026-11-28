@@ -29,14 +29,24 @@
     suites: [stable]
     components: [main]
     signed_by: /etc/apt/keyrings/wazuh.asc
+  register: wazuh_agent_repo
 
+- name: Relever les paquets déjà installés
+  ansible.builtin.package_facts:
+    manager: apt
+
+# update_cache : l'index APT n'est relu que si le dépôt vient d'être déclaré ou
+# si un paquet manque encore. Après l'isolement (plus de NAT), un nouveau
+# passage ne doit pas tenter de joindre les dépôts.
 - name: Installer l'agent à la version épinglée (manager déclaré dès l'installation)
   ansible.builtin.apt:
     name:
       - "wazuh-agent={{ wazuh_agent_version }}"
       - jq        # lecture des messages JSON de la réponse active
       - rsyslog   # écrit /var/log/auth.log, lu par l'agent
-    update_cache: true
+    update_cache: >-
+      {{ wazuh_agent_repo is changed
+         or ['wazuh-agent', 'jq', 'rsyslog'] | reject('in', ansible_facts.packages) | list | length > 0 }}
     state: present
   environment:
     WAZUH_MANAGER: "{{ wazuh_agent_manager }}"
