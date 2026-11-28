@@ -271,3 +271,75 @@ def test_splunk_client_builds_oneshot_request(monkeypatch):
     assert (
         "exec_mode=oneshot" in captured["body"] and "earliest_time=1764320000.0" in captured["body"]
     )
+
+
+# --- correctifs de la revue de sécurité ------------------------------------------
+
+
+def _step(command, on="kali"):
+    return {
+        "id": "t",
+        "name": "t",
+        "techniques": ["T1046"],
+        "expected": [],
+        "steps": [{"on": on, "run": command}],
+    }
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "nmap 192.168.10.0/16",
+        "nmap 192.168.10-20.1",
+        "curl http://example.com/x",
+        "ping 192.168.10.1",
+        "hping3 -S -p 80 192.168.10.20",
+        "hping3 -S -c 10 --faster 192.168.10.20",
+        "hping3 -S -c 10 -i u100 192.168.10.20",
+        "nmap --min-rate 50000 192.168.10.20",
+        "while true; do curl -s http://192.168.10.20/; done",
+    ],
+)
+def test_validation_rejects_unsafe_targets_and_unbounded_traffic(command):
+    assert scenarios.validate(_step(command)) != []
+
+
+def test_validation_accepts_lab_targets_and_bounded_flood():
+    ok = _step("sudo timeout 45 hping3 -S -p 80 -i u100000 -c 300 192.168.10.20")
+    assert scenarios.validate(ok) == []
+    assert (
+        scenarios.validate(_step("wget -O /tmp/x http://192.168.10.10:8080/x", on="target")) == []
+    )
+
+
+def test_interlock_rejects_proof_dated_in_the_future(tmp_path):
+    iso_file = write_json(
+        tmp_path / "latest.json", {"verified": True, "timestamp": iso(NOW + timedelta(hours=1))}
+    )
+    snap = write_json(tmp_path / "pre-attack.json", {"name": "pre-attack", "created": iso(NOW)})
+    with pytest.raises(interlock.InterlockError, match="futur"):
+        interlock.check(iso_file, snap, now=NOW)
+
+
+def test_campaign_reverifies_before_each_scenario_and_survives_errors():
+    from purple.campaign import run_campaign
+
+    calls = []
+
+    def reverify():
+        calls.append("verify")
+        if calls.count("verify") == 3:
+            raise interlock.InterlockError("isolement perdu")
+
+    def run_one(scenario):
+        calls.append(scenario["id"])
+        if scenario["id"] == "B":
+            raise RuntimeError("Splunk injoignable")
+        return {"id": scenario["id"], "results": []}
+
+    plan = [{"id": "A"}, {"id": "B"}, {"id": "C"}, {"id": "D"}]
+    outcomes, aborted = run_campaign(plan, run_one, reverify)
+    assert calls == ["verify", "A", "verify", "B", "verify"]
+    assert [o["id"] for o in outcomes] == ["A", "B"]
+    assert "Splunk injoignable" in outcomes[1]["error"]
+    assert "isolement perdu" in aborted

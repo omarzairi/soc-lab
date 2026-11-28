@@ -26,6 +26,34 @@ MONITORED = ipaddress.ip_network("192.168.10.0/24")
 HOSTS = {"kali", "target", "controller"}
 SOURCES = {"suricata", "zeek", "wazuh", "splunk", "cowrie", "soar"}
 IPV4 = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
+# Seules cibles possibles : les VMs du réseau surveillé (Kali, cible, leurre).
+# Pas la passerelle .1, pas de masque (/n), pas de plage (10-20).
+ALLOWED_TARGETS = {"192.168.10.10", "192.168.10.20", "192.168.10.30"}
+CIDR_OR_RANGE = re.compile(
+    r"\d{1,3}(?:\.\d{1,3}){3}/\d|\d{1,3}\.\d{1,3}\.\d{1,3}-\d|\d{1,3}\.\d{1,3}-\d"
+)
+URL_HOST = re.compile(r"https?://([^/:\s'\"]+)")
+MAX_STEP_TIMEOUT = 900
+
+
+def _traffic_errors(sid: str, command: str) -> list[str]:
+    """Trafic borné : pas d'inondation ni de boucle infinie."""
+    errors = []
+    if re.search(r"--(flood|faster|fast)\b", command):
+        errors.append(f"{sid} : inondation (--flood/--faster) interdite")
+    if re.search(r"while\s+(true|:)", command):
+        errors.append(f"{sid} : boucle infinie interdite")
+    if "hping3" in command:
+        count = re.search(r"\s-c\s+(\d+)", command)
+        if not count or int(count.group(1)) > 1000:
+            errors.append(f"{sid} : hping3 exige -c (1000 paquets au plus)")
+        interval = re.search(r"\s-i\s+u(\d+)", command)
+        if interval and int(interval.group(1)) < 10000:
+            errors.append(f"{sid} : hping3 -i u{interval.group(1)} trop rapide (10 ms au moins)")
+    rate = re.search(r"--min-rate[=\s]+(\d+)", command)
+    if rate and int(rate.group(1)) > 1000:
+        errors.append(f"{sid} : nmap --min-rate {rate.group(1)} trop élevé (1000 au plus)")
+    return errors
 
 
 def _normalize(scenario: dict) -> dict:
@@ -58,15 +86,19 @@ def validate(scenario: dict) -> list[str]:
                 f"{sid} : machine inconnue « {step.get('on')} » (kali, target ou controller)"
             )
         command = step.get("run", "")
+        if CIDR_OR_RANGE.search(command):
+            errors.append(f"{sid} : masque ou plage d'adresses interdits ({command[:40]}…)")
         for address in IPV4.findall(command):
-            try:
-                outside = ipaddress.ip_address(address) not in MONITORED
-            except ValueError:
-                outside = True
-            if outside:
-                errors.append(f"{sid} : cible {address} hors du réseau surveillé {MONITORED}")
-        if "--flood" in command:
-            errors.append(f"{sid} : inondation illimitée (--flood) interdite, utiliser -c et -i")
+            if address not in ALLOWED_TARGETS:
+                errors.append(
+                    f"{sid} : cible {address} hors des VMs du réseau surveillé {MONITORED}"
+                )
+        for host in URL_HOST.findall(command):
+            if host not in ALLOWED_TARGETS:
+                errors.append(f"{sid} : URL vers {host} interdite (VMs du laboratoire seulement)")
+        errors += _traffic_errors(sid, command)
+        if int(step.get("timeout", 300)) > MAX_STEP_TIMEOUT:
+            errors.append(f"{sid} : délai d'étape supérieur à {MAX_STEP_TIMEOUT} s")
     for expected in scenario.get("expected", []):
         if expected.get("source") not in SOURCES:
             errors.append(f"{sid} : source de détection inconnue « {expected.get('source')} »")
