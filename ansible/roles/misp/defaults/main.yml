@@ -1,7 +1,13 @@
 # Images misp-docker (MISP core 2.5.x) : étiquettes fixes, à confirmer sur
 # ghcr.io/misp/misp-docker lors de la recette (docs/fr/recette.md).
 misp_core_image: ghcr.io/misp/misp-docker/misp-core:v2.5.53
+# Depuis la 2.5.x, misp-core ne contient plus que PHP-FPM : le serveur web est
+# l'image misp-nginx, publiée avec la même étiquette que misp-core.
+misp_nginx_image: ghcr.io/misp/misp-docker/misp-nginx:v2.5.53
 misp_modules_image: ghcr.io/misp/misp-docker/misp-modules:v3.0.2
+# URL publique (misp-core et misp-nginx) : en https, misp-nginx exige les
+# certificats montés.
+misp_base_url: https://misp.socmgmt
 misp_api: "https://{{ lab_nics.socmgmt }}"
 misp_headers:
   Authorization: "{{ misp_admin_key }}"
