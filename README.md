@@ -1,192 +1,274 @@
-# SOC de laboratoire — ENICarthage 3 INFO (édition 4 membres)
+# SOC de laboratoire automatisé
+
+**Projet de cybersécurité — ENICarthage, 3ᵉ année ingénieur informatique (édition 4 membres)**
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-Centre d'opérations de sécurité (SOC) de laboratoire **entièrement automatisé et
-portable** : une commande construit dix machines virtuelles, les configure, les
-isole d'Internet, lance des attaques reproductibles depuis Kali Linux, mesure ce
-que le SOC a détecté et produit le registre des tests.
+Un centre d'opérations de sécurité (SOC) complet, construit **en une commande**
+dans des machines virtuelles : il détecte les attaques sur le réseau (Suricata,
+Zeek) et sur les serveurs (Wazuh), centralise tout dans Splunk, l'affiche dans
+Grafana, **répond automatiquement** aux intrusions et **mesure lui-même** ce qu'il
+a détecté en rejouant des attaques réelles depuis Kali Linux.
 
-Le socle du cahier des charges (lots 1 à 6) est complété par **trois extensions**
-qui ferment la boucle *détecter → répondre → apprendre* :
+---
 
-| Extension | Contenu |
+## Sommaire
+
+1. [En bref](#en-bref)
+2. [Architecture](#architecture)
+3. [Le parcours d'une attaque](#le-parcours-dune-attaque)
+4. [Démarrage rapide](#démarrage-rapide)
+5. [Commandes](#commandes)
+6. [Sécurité : aucune attaque ne sort du laboratoire](#sécurité--aucune-attaque-ne-sort-du-laboratoire)
+7. [Couverture du cahier des charges](#couverture-du-cahier-des-charges)
+8. [Composants et versions](#composants-et-versions)
+9. [Organisation du dépôt](#organisation-du-dépôt)
+10. [Équipe](#équipe)
+11. [Qualité](#qualité)
+
+---
+
+## En bref
+
+| | |
 |---|---|
-| **Lot 7 : réponse automatisée** | DFIR-IRIS (gestion de cas) + `soc-responder` (service maison : enrichissement, création de cas, confinement de l'attaquant via Wazuh, garde-fous, MTTD/MTTR) |
-| **Lot 8 : validation continue** | Lanceur *purple team* : scénarios en YAML, tests Atomic Red Team, délais de détection mesurés, couche ATT&CK Navigator, règles Sigma, intégration continue |
-| **Lot 9 : déception et renseignement** | Leurre SSH Cowrie, jetons pièges, MISP alimentant Suricata, Zeek et Splunk |
+| **Socle (cahier, lots 1 à 6)** | 7 VMs, 3 réseaux, détection réseau + hôte, SIEM, tableaux de bord, 5 scénarios d'attaque mesurés |
+| **Lot 7 — Réponse automatisée** | une alerte Splunk ouvre un cas dans DFIR-IRIS et bloque l'attaquant via Wazuh, avec garde-fous |
+| **Lot 8 — Validation continue** | les attaques sont du code : délais de détection mesurés, couche ATT&CK Navigator, tests en CI |
+| **Lot 9 — Déception et renseignement** | leurre SSH Cowrie, jetons pièges, MISP qui alimente Suricata, Zeek et Splunk |
+| **Automatisation** | Vagrant + Ansible : `lab up` construit tout, `lab attack all` produit le registre des tests |
+| **Portabilité** | seul prérequis : un hyperviseur et Vagrant ; images et paquets épinglés et vérifiés |
 
-- Cahier des charges : [`Cahier_des_charges_Projet_SOC_3INFO.pdf`](Cahier_des_charges_Projet_SOC_3INFO.pdf)
-- Contrats entre composants : [`docs/fr/contrats.md`](docs/fr/contrats.md)
+Documents de référence : [cahier des charges](Cahier_des_charges_Projet_SOC_3INFO.pdf) ·
+[contrats entre composants](docs/fr/contrats.md) ·
+[matrice des flux](docs/fr/flux.md)
+
+---
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph monitored["Réseau surveillé 192.168.10.0/24 (segment isolé, sans hôte)"]
-    kali["kali .10<br/>attaquant"]
-    target["target .20<br/>Apache + DVWA, SSH"]
-    decoy["decoy .30<br/>Cowrie (lot 9)"]
-  end
-  sensor["sensor<br/>Suricata + Zeek<br/>(écoute sans IP)"]
-  subgraph socmgmt["Réseau de gestion SOC 192.168.20.0/24"]
-    wazuh["wazuh .10"]
-    splunk["splunk .30"]
-    grafana["grafana .40"]
-    soar["soar .50<br/>IRIS + soc-responder"]
-    misp["misp .60"]
-    analyste["analyste .1<br/>(hôte physique)"]
-  end
-  controller["controller .5<br/>Ansible, NTP, AC, purple"]
-  kali -- attaques --> target
-  kali -.-> decoy
-  monitored -. copie du trafic .-> sensor
-  target -- agent 1514 --> wazuh
-  sensor -- UF 9997 TLS --> splunk
-  wazuh -- UF 9997 TLS --> splunk
-  grafana -- API 8089 --> splunk
-  splunk -- webhook 8443 --> soar
-  soar -- réponse active 55000 --> wazuh
-  misp -- IOC --> sensor
-  analyste --> splunk & grafana & soar & misp
-  controller -. SSH/NTP réseau admin 192.168.99.0/24 .-> monitored & socmgmt
+```text
+ ┌─ Réseau surveillé 192.168.10.0/24 ─── isolé : sans passerelle, sans accès à l'hôte ─┐
+ │                                                                                     │
+ │   kali .10 (attaquant) ─── scénarios S1-S5 ───> target .20  Apache + DVWA, SSH      │
+ │                     └───── lot 9 ─────────────> decoy .30   leurre Cowrie           │
+ │                                                                                     │
+ └─────────────────────────────────┬───────────────────────────────────────────────────┘
+                                   │ copie de tout le trafic (carte en promiscuité)
+                                   v
+ ┌─ Réseau de gestion SOC 192.168.20.0/24 ─────────────────────────────────────────────┐
+ │                                                                                     │
+ │   sensor .11   Suricata + Zeek ───┐                                                 │
+ │                                   ├── UF 9997 (TLS) ──> splunk .30   SIEM           │
+ │   wazuh .10    manager HIDS ──────┘                      │      ^                   │
+ │        ^                                                 │      │ API 8089          │
+ │        │ agents 1514 (target, decoy)        webhook 8443 │   grafana .40            │
+ │        │                                                 v                          │
+ │        └──── blocage (API 55000) ──── soar .50   DFIR-IRIS + soc-responder          │
+ │                                                                                     │
+ │   misp .60 ── indicateurs ──> règles Suricata, renseignement Zeek, lookup Splunk    │
+ │                                                                                     │
+ └─────────────────────────────────────────────────────────────────────────────────────┘
+   Analyste = hôte .1 : Splunk :8000 · Grafana :3000 · IRIS :443 · MISP :443
+
+ Réseau d'administration 192.168.99.0/24 : controller .5 (Ansible, heure, autorité de
+ certification, lanceur purple) pilote chaque VM en SSH, même NAT coupé.
 ```
 
-| VM | Rôle | surveillé | gestion SOC | admin |
-|---|---|---|---|---|
-| `kali` | attaquant | .10 | — | .210 |
-| `target` | serveur cible (Apache/DVWA, SSH, agent Wazuh, auditd) | .20 | .20 | .120 |
-| `sensor` | Suricata + Zeek + forwarder Splunk | écoute | .11 | .111 |
-| `wazuh` | manager Wazuh + forwarder | — | .10 | .110 |
-| `splunk` | Splunk Enterprise | — | .30 | .130 |
-| `grafana` | Grafana OSS | — | .40 | .140 |
-| `controller` | Ansible, heure du labo, autorité de certification, lanceur purple | — | .5 | .5 |
-| `decoy` | leurre Cowrie (lot 9) | .30 | .21 | .121 |
-| `soar` | DFIR-IRIS + soc-responder (lot 7) | — | .50 | .150 |
-| `misp` | MISP (lot 9) | — | .60 | .160 |
+| VM | Rôle | Surveillé | Gestion SOC | Admin | Lot |
+|---|---|---|---|---|---|
+| `kali` | attaquant | .10 | — | .210 | socle |
+| `target` | serveur cible : Apache + DVWA, SSH, agent Wazuh, auditd | .20 | .20 | .120 | socle |
+| `sensor` | sonde : Suricata + Zeek + forwarder Splunk | écoute | .11 | .111 | socle |
+| `wazuh` | manager Wazuh + forwarder Splunk | — | .10 | .110 | socle |
+| `splunk` | Splunk Enterprise (indexeur + recherche) | — | .30 | .130 | socle |
+| `grafana` | Grafana OSS | — | .40 | .140 | socle |
+| `controller` | Ansible, serveur de temps, autorité de certification, lanceur purple | — | .5 | .5 | socle |
+| `decoy` | leurre Cowrie | .30 | .21 | .121 | 9 |
+| `soar` | DFIR-IRIS + soc-responder | — | .50 | .150 | 7 |
+| `misp` | MISP | — | .60 | .160 | 9 |
 
-Le plan d'adressage du cahier est conservé à l'identique. Le réseau `admin` est
-un ajout justifié : il permet de piloter les VMs **après la coupure du NAT**,
-sans placer Kali sur le réseau du SOC. Tout est décrit dans un seul fichier,
-[`config/lab.yml`](config/lab.yml), d'où sont générés les VMs, l'inventaire
-Ansible, `/etc/hosts`, le pare-feu de chaque machine et la matrice des flux du
-rapport.
+- Le **plan d'adressage du cahier est conservé à l'identique**. Le réseau `admin`
+  est un ajout justifié : piloter les VMs **après la coupure du NAT**, sans
+  placer Kali sur le réseau du SOC.
+- **Une seule source de vérité** : [`config/lab.yml`](config/lab.yml). Les VMs,
+  l'inventaire Ansible, `/etc/hosts`, le pare-feu de chaque machine et la
+  matrice des flux du rapport en sont tous générés.
+- **Chaque machine refuse tout en entrée** sauf les flux de la matrice (nftables).
+- **TLS partout**, signé par une autorité de certification propre au laboratoire.
+
+---
+
+## Le parcours d'une attaque
+
+Exemple : le scénario S2 (brute force SSH avec Hydra), lancé par `lab attack S2`.
+
+| Étape | Ce qui se passe | Composant |
+|---|---|---|
+| 0. Sécurité | le lanceur vérifie que le labo est isolé et qu'un instantané existe | controller |
+| 1. Attaque | Hydra essaie une liste de mots de passe sur le SSH de la cible | kali |
+| 2. Détection réseau | rafale de connexions SSH : règle Suricata 1000007, notice Zeek | sensor |
+| 3. Détection hôte | échecs répétés dans `auth.log` : règle Wazuh 100100 | target → wazuh |
+| 4. Centralisation | les trois sources arrivent dans Splunk avec des champs communs (`src`, `dest`…) | splunk |
+| 5. Corrélation | même source vue par le réseau **et** par l'hôte : alerte `SOC-COR-01` | splunk |
+| 6. Réponse | soc-responder ouvre un cas IRIS et bloque l'IP de Kali sur la cible (durée limitée) | soar |
+| 7. Mesure | délai attaque → détection et détection → blocage, écrits au registre (L4) | controller |
+| 8. Visualisation | tableaux de bord SOC, NIDS, HIDS, Réponse, Couverture ATT&CK | grafana |
+
+---
 
 ## Démarrage rapide
 
-Prérequis sur l'hôte : VMware Workstation 17 (ou VirtualBox 7) et Vagrant.
-Rien d'autre : Ansible, Python et tous les outils tournent dans les VMs.
-Détails : [`docs/fr/installation-hote.md`](docs/fr/installation-hote.md).
+**Prérequis** : VMware Workstation 17 (ou VirtualBox 7) et Vagrant, rien d'autre.
+Ansible, Python et tous les outils tournent dans les VMs.
+Installation détaillée : [`docs/fr/installation-hote.md`](docs/fr/installation-hote.md).
 
 ```powershell
 .\lab.cmd init                    # vérifie l'hôte, crée la clé SSH du laboratoire
-.\lab.cmd store fetch             # télécharge les images et paquets épinglés (~10 Go, une fois)
+.\lab.cmd store fetch             # télécharge les images et paquets épinglés (~10 Go, une seule fois)
 .\lab.cmd up --profile full       # crée et configure toutes les machines
-.\lab.cmd verify                  # prouve que tout fonctionne (flux, heure, copie du trafic…)
+.\lab.cmd verify                  # vérifie automatiquement tout le laboratoire
 .\lab.cmd attack all              # isole, prend un instantané, attaque, mesure, rapporte
 .\lab.cmd creds                   # adresses et identifiants des interfaces web
 ```
 
-Sous Linux : `./lab.sh` à la place de `.\lab.cmd`.
+Sous Linux, remplacer `.\lab.cmd` par `./lab.sh`.
 
-| Profil | Hôte | Contenu |
+| Profil | Hôte conseillé | Contenu |
 |---|---|---|
-| `lite` | 16 Go | le socle complet (7 VMs, ~10 Go), Docker Desktop arrêté |
+| `lite` | 16 Go | le socle complet (7 VMs, ~10 Go de RAM), Docker Desktop arrêté |
 | `standard` | 32 Go | le socle + une extension à la fois |
-| `full` | ≥ 48 Go | tout le laboratoire |
+| `full` | 48 Go et plus | tout le laboratoire |
 
-Les extensions s'activent dans `config/lab.yml` (`lots: response / deception / cti`).
+Les extensions s'activent dans `config/lab.yml` : `lots: { response, deception, cti }`.
+Le magasin d'images peut être copié sur une clé USB (`lab store export`) pour
+installer le laboratoire sur un autre PC sans tout retélécharger.
 
-### Commandes
+---
+
+## Commandes
 
 | Commande | Effet |
 |---|---|
 | `lab init` | contrôle des prérequis, clé SSH, état local `.lab/` (hors Git) |
-| `lab store fetch \| verify \| export \| import` | magasin d'artefacts épinglés et vérifiés (images Vagrant, paquets Splunk) |
-| `lab up [--profile p] [--only vm1,vm2]` | création et provisionnement (idempotent) |
-| `lab provision [--tags lot]` | relance Ansible sur tout ou partie |
-| `lab verify [isolation]` | vérifications automatiques ; preuve d'isolement en JSON |
-| `lab isolate` / `lab connect` | coupe / rétablit le NAT de toutes les VMs |
-| `lab attack <scénario…\|all>` | verrou de sécurité → instantané → scénarios → mesures → registre |
+| `lab store fetch \| verify \| export \| import` | magasin d'images et de paquets épinglés, vérifiés par somme de contrôle |
+| `lab up [--profile p] [--only vm1,vm2]` | création et configuration des VMs (relançable sans risque) |
+| `lab provision [--tags lot]` | relance la configuration de tout ou partie du laboratoire |
+| `lab verify [isolation \| lot]` | vérifications automatiques ; `isolation` écrit une preuve JSON |
+| `lab isolate` / `lab connect` | coupe / rétablit l'accès Internet (NAT) de toutes les VMs |
+| `lab attack <scénario… \| all>` | sécurité → instantané → scénarios → mesures → registre des tests |
 | `lab report` | régénère le registre des tests (L4) et la couche ATT&CK |
-| `lab snapshot` / `restore <nom>` | instantanés de toutes les VMs |
-| `lab creds` / `status` / `halt` / `destroy` | identifiants, état, arrêt, suppression |
+| `lab snapshot <nom>` / `lab restore <nom>` | instantanés de toutes les VMs |
+| `lab creds` / `lab trust` | identifiants des interfaces ; faire confiance à l'AC du labo dans le navigateur |
+| `lab status` / `lab halt` / `lab destroy` | état, arrêt, suppression |
 
-## Sécurité des attaques (cahier § 4.7)
+---
 
-Aucune attaque ne peut sortir du laboratoire, et cela est **vérifié par le code**,
-pas par la mémoire :
+## Sécurité : aucune attaque ne sort du laboratoire
 
-1. le réseau surveillé n'a ni passerelle ni adaptateur côté hôte ;
-2. `lab isolate` désactive l'interface NAT de chaque VM et applique à Kali une
-   liste blanche de sortie (192.168.10.0/24 uniquement) ;
-3. `lab attack` refuse de démarrer si la preuve d'isolement n'est pas fraîche
-   et vérifiée (NAT coupé partout, aucune route par défaut, Internet et DNS
-   injoignables depuis Kali) ou si aucun instantané préalable n'existe ;
-   une VM injoignable fait **échouer** la vérification ;
-4. la preuve est enregistrée avec chaque campagne dans le registre des tests.
+Exigence du cahier (§ 4.7), **vérifiée par le code** à chaque campagne :
 
-Les comptes faibles et fichiers pièges de la cible sont **volontaires**,
-documentés et limités au laboratoire isolé.
+1. le réseau surveillé n'a **ni passerelle ni adaptateur sur l'hôte** ;
+2. `lab isolate` désactive la carte NAT de **chaque** VM et limite la sortie de
+   Kali au seul réseau surveillé ;
+3. `lab attack` **refuse de démarrer** sans preuve d'isolement récente : NAT coupé
+   partout, aucune route par défaut, Internet et DNS injoignables depuis Kali.
+   **Une VM qui ne répond pas fait échouer la vérification** (jamais de « isolé »
+   par défaut) ;
+4. un **instantané** de toutes les VMs est pris avant chaque campagne ;
+5. la preuve d'isolement est jointe au registre des tests.
+
+Le compte faible et les fichiers pièges de la cible sont **volontaires**,
+documentés, et n'existent que dans ce laboratoire isolé.
+
+---
 
 ## Couverture du cahier des charges
 
 | Lot | Réalisation | Documentation |
 |---|---|---|
-| 1 — Infrastructure | VMs depuis `lab.yml`, 3 réseaux, chrony, nftables par flux, copie du trafic vérifiée par tcpdump | [`architecture`](docs/fr/architecture.md), [`plateforme`](docs/fr/composants/plateforme.md) |
-| 2 — NIDS | Suricata 8.0 (ET Open + règles locales), Zeek 8.0 (JSON, scripts maison) | [`suricata`](docs/fr/composants/suricata.md), [`zeek`](docs/fr/composants/zeek.md) |
-| 3 — HIDS | Wazuh 4.14 (FIM, SCA, auditd, règles locales testées par `wazuh-logtest`) | [`wazuh`](docs/fr/composants/wazuh.md) |
-| 4 — SIEM | Splunk 10.6, TLS partout, index dédiés, TA maison, champs normalisés, recherches, alertes, corrélations | [`splunk`](docs/fr/composants/splunk.md), [`recherches SPL`](docs/fr/composants/recherches-spl.md) |
-| 5 — Visualisation | Grafana 13 + Infinity → API Splunk, tableaux de bord versionnés | [`grafana`](docs/fr/composants/grafana.md) |
-| 6 — Scénarios S1–S5 | exécutés et mesurés par le lanceur purple, registre généré | [`scénarios`](docs/fr/scenarios.md) |
-| 7 — Réponse | IRIS + soc-responder | [`soc-responder`](docs/fr/composants/soc-responder.md) |
-| 8 — Validation continue | lanceur purple, Atomic Red Team, Sigma, CI | [`purple`](docs/fr/composants/purple.md) |
-| 9 — Déception et CTI | Cowrie, jetons pièges, MISP et exports | [`cowrie`](docs/fr/composants/cowrie.md), [`misp`](docs/fr/composants/misp.md) |
+| 1 — Infrastructure | VMs depuis `lab.yml`, 3 réseaux, heure commune (chrony), pare-feu par flux, copie du trafic vérifiée par tcpdump | [architecture](docs/fr/architecture.md) · [plateforme](docs/fr/composants/plateforme.md) |
+| 2 — NIDS | Suricata 8.0 (ET Open + 9 règles maison), Zeek 8.0 (JSON + scripts de détection) | [Suricata](docs/fr/composants/suricata.md) · [Zeek](docs/fr/composants/zeek.md) |
+| 3 — HIDS | Wazuh 4.14 : FIM, SCA, auditd, 14 règles locales rejouées en CI par `wazuh-logtest` | [Wazuh](docs/fr/composants/wazuh.md) · [auditd](docs/fr/composants/auditd.md) |
+| 4 — SIEM | Splunk 10.6, index dédiés, application de normalisation, 13+ recherches, alertes, corrélation multi-sources, score de risque | [Splunk](docs/fr/composants/splunk.md) · [recherches](docs/fr/composants/recherches-spl.md) |
+| 5 — Visualisation | Grafana 13 + Infinity → API Splunk, 6 tableaux de bord versionnés | [Grafana](docs/fr/composants/grafana.md) |
+| 6 — Scénarios | S1 à S5 + scénarios avancés, exécutés et mesurés automatiquement | [scénarios](docs/fr/scenarios.md) |
+| 7 — Réponse | DFIR-IRIS + soc-responder (enrichissement, cas, confinement, audit) | [soc-responder](docs/fr/composants/soc-responder.md) |
+| 8 — Validation continue | lanceur purple, Atomic Red Team, règles Sigma, CI | [purple](docs/fr/composants/purple.md) |
+| 9 — Déception et CTI | Cowrie, jetons pièges, MISP et ses exports | [Cowrie](docs/fr/composants/cowrie.md) · [MISP](docs/fr/composants/misp.md) |
 
-Livrables : L2 = ce dépôt (configurations commentées) ; L3 = `dashboards/grafana/`
-et l'application Splunk `soc_lab` ; L4 = `reports/register.md` généré ;
-L5 = scénario de démonstration [`docs/fr/demo.md`](docs/fr/demo.md).
+| Livrable | Où |
+|---|---|
+| L1 rapport | rédigé par l'équipe à partir de `docs/fr/` et des rapports générés |
+| L2 dossier de configuration | ce dépôt : chaque fichier de configuration est commenté en français |
+| L3 tableaux de bord et alertes | `dashboards/grafana/*.json` et l'application Splunk `detections/splunk/apps/soc_lab` |
+| L4 registre des tests | `reports/register.md` / `.csv`, généré par `lab attack` |
+| L5 soutenance | déroulé de démonstration : [`docs/fr/demo.md`](docs/fr/demo.md) |
+
+---
+
+## Composants et versions
+
+Toutes les versions sont **épinglées** ([`config/versions.yml`](config/versions.yml),
+[`config/artifacts.tsv`](config/artifacts.tsv)) : une mise à jour silencieuse ne
+peut pas casser la démonstration.
+
+| Composant | Version | Pourquoi ce choix |
+|---|---|---|
+| Ubuntu (toutes les VMs sauf Kali) | 24.04 LTS (Bento 202510.26.0) | support long, paquets de tous les composants |
+| Kali Linux | rolling 2026.2 | outils offensifs officiels |
+| Suricata | 8.0.x (PPA OISF 8.0) | branche stable figée |
+| Zeek | 8.0.x (paquet `zeek-8.0`) | LTS mature ; `zeek-lts` est passé en 9.0 |
+| Wazuh | 4.14.11 | la 5.0 supprime l'API de réponse active utilisée au lot 7 |
+| Splunk Enterprise / UF | 10.6.2.5 | magasin local (téléchargé une fois, vérifié en SHA-512) |
+| Grafana / Infinity | 13.3.2 / 4.1.8 | Infinity est signé par Grafana Labs ; la source Splunk officielle exige Grafana Enterprise |
+| DFIR-IRIS | v2.4.29 | la v3 (bêta) change l'API |
+| Cowrie | 3.1.8 | leurre SSH/Telnet de référence |
+| ansible-core | 2.21.x | dernière branche compatible avec le Python d'Ubuntu 24.04 |
+
+---
 
 ## Organisation du dépôt
 
 | Dossier | Contenu |
 |---|---|
-| `config/` | source unique de vérité : topologie (`lab.yml`), artefacts épinglés (`artifacts.tsv`), versions |
+| `config/` | source unique de vérité : topologie, images et paquets épinglés, versions |
 | `ansible/` | inventaire dynamique, un rôle par composant, un playbook par lot, vérifications |
-| `detections/` | détection *as code* : règles Suricata, scripts Zeek, règles Wazuh, applications Splunk, Sigma, tests |
+| `detections/` | détection *as code* : règles Suricata, scripts Zeek, règles Wazuh, applications Splunk, Sigma, tests rejoués |
 | `dashboards/grafana/` | tableaux de bord provisionnés (export L3) |
 | `purple/` | lanceur de scénarios, scénarios, tests Atomic Red Team |
 | `services/soc-responder/` | service de réponse automatisée (lot 7) |
-| `scripts/` | CLI de l'hôte, amorçage du contrôleur, contrôles qualité |
-| `tools/` | bibliothèque Python `labconfig` (inventaire, pare-feu, matrice des flux) |
-| `docs/fr/` | documentation technique (un fichier par composant) |
+| `scripts/` | CLI de l'hôte, amorçage du contrôleur, contrôles qualité, générateurs |
+| `tools/labconfig/` | bibliothèque Python qui lit `lab.yml` (inventaire, pare-feu, matrice des flux) |
+| `docs/fr/` | documentation technique : architecture, contrats, une fiche par composant |
+
+---
 
 ## Équipe
 
 | Membre | Socle | Extension | Thème |
 |---|---|---|---|
-| A — Plateforme | lot 1 (automatisation, ICP, isolement, NTP) | lot 8 | « le labo est reproductible et mesurable » |
-| B — Réseau | lot 2 (Suricata, Zeek) | lot 9 CTI | « le réseau est surveillé et nourri de renseignement » |
-| C — Hôte et SIEM | lots 3 et 4 (Wazuh, Splunk, corrélation) | lot 9 déception | « chaque signal est centralisé et corrélé » |
-| D — Visualisation et réponse | lots 5 et 6 (Grafana, scénarios) | lot 7 | « l'analyste voit, décide et agit » |
+| A — Plateforme | lot 1 : automatisation, ICP, isolement, heure | lot 8 | « le labo est reproductible et mesurable » |
+| B — Réseau | lot 2 : Suricata, Zeek | lot 9 renseignement | « le réseau est surveillé et nourri de renseignement » |
+| C — Hôte et SIEM | lots 3 et 4 : Wazuh, Splunk, corrélation | lot 9 déception | « chaque signal est centralisé et corrélé » |
+| D — Visualisation et réponse | lots 5 et 6 : Grafana, scénarios | lot 7 | « l'analyste voit, décide et agit » |
 
-Chaque membre doit pouvoir expliquer l'ensemble : chaque fichier de
-configuration est commenté en français et chaque composant a sa fiche dans
-`docs/fr/composants/`.
+Chaque membre doit pouvoir expliquer l'ensemble : chaque fichier est commenté
+et chaque composant a sa fiche dans [`docs/fr/composants/`](docs/fr/composants/).
 
-## Pratiques d'ingénierie
+---
 
-- Versions **épinglées** partout (paquets, images, collections, dépendances
-  Python) et artefacts vérifiés par somme de contrôle ; magasin local car le
-  registre public HCP Vagrant ferme le 2026-12-31.
+## Qualité
+
+- **Rien n'est fait à la main** : toute la configuration est dans Ansible et
+  relançable sans effet de bord (deuxième exécution = aucun changement).
 - **Aucun secret dans Git** : mots de passe générés aléatoirement dans `.lab/`.
-- TLS sur tous les services grâce à une autorité de certification du laboratoire.
-- Rôles Ansible idempotents, `ansible-lint` profil *production*, `yamllint`,
-  `ruff`, `shellcheck`, tests `pytest`, tests de détection rejoués en CI.
-- Commits conventionnels, une préoccupation par commit.
+- **Tests automatiques** à chaque envoi (GitHub Actions) : `yamllint`,
+  `ansible-lint` (profil *production*), `ruff`, `shellcheck`, tests `pytest`,
+  analyse des scripts PowerShell, et **rejeu des détections** : règles Suricata
+  et scripts Zeek sur des captures réseau, règles Wazuh dans `wazuh-logtest`.
+- Historique lisible : commits conventionnels, une modification par commit.
 
-## État d'avancement
-
-Le code est développé sur un PC de 16 Go et **validé sur le PC de test** de
-l'équipe (profil `full`) avec la procédure de recette
+Le laboratoire est développé sur un PC de 16 Go et **validé sur le PC de test**
+de l'équipe (profil `full`) avec la procédure de recette
 [`docs/fr/recette.md`](docs/fr/recette.md).
