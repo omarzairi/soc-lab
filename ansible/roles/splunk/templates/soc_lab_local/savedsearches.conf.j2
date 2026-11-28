@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle splunk) : lot 7 actif, ces alertes déclenchent
+# soc-responder. « digest_mode = 0 » : une action par ligne de résultat,
+# c'est-à-dire par adresse source (chaque attaquant traité séparément).
+{% for name in splunk_responder_searches %}
+[{{ name }}]
+action.soc_responder = 1
+alert.digest_mode = 0
+
+{% endfor %}

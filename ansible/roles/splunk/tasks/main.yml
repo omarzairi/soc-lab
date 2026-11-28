@@ -1,0 +1,15 @@
+# =============================================================================
+# Rôle splunk : Splunk Enterprise 10.6 (indexeur + tête de recherche, lot 4).
+#   install.yml : paquet du magasin d'artefacts (vérifié en SHA-512), compte
+#                 admin initial, démarrage par systemd ;
+#   config.yml  : TLS sur 8000/8089/9997, index, rôles, applications du SOC ;
+#   api.yml     : comptes de service et jetons d'API (Grafana, purple, responder).
+# =============================================================================
+- name: Installer Splunk Enterprise
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configurer Splunk et déployer les applications du SOC
+  ansible.builtin.import_tasks: config.yml
+
+- name: Créer les comptes de service et leurs jetons
+  ansible.builtin.import_tasks: api.yml

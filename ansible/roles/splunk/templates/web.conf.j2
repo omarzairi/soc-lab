@@ -1,0 +1,7 @@
+# Géré par Ansible (rôle splunk) : ne pas modifier à la main.
+# Splunk Web en HTTPS avec le certificat de l'ICP du laboratoire (8000).
+[settings]
+httpport = 8000
+enableSplunkWebSSL = true
+serverCert = {{ lab_pki_host_fullchain }}
+privKeyPath = {{ lab_pki_host_key }}

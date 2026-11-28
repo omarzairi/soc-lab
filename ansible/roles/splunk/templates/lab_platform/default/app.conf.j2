@@ -1,0 +1,15 @@
+# Géré par Ansible (rôle splunk) : réglages propres à CE déploiement (index,
+# rôles, réception), générés depuis l'inventaire. Les détections, elles, sont
+# dans les applications versionnées TA-soc-lab et soc_lab.
+[install]
+state = enabled
+is_configured = true
+
+[ui]
+is_visible = false
+label = Plateforme du laboratoire SOC
+
+[launcher]
+author = Équipe SOC ENICarthage
+description = Index, rôles et réception TLS du laboratoire
+version = 1.0.0

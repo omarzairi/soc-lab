@@ -1,0 +1,89 @@
+- name: Configurer TLS de splunkd (8089) et de Splunk Web (8000)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ splunk_home }}/etc/system/local/{{ item }}"
+    owner: splunk
+    group: splunk
+    mode: "0600"
+  loop:
+    - server.conf
+    - web.conf
+  notify: Redémarrer Splunk
+
+- name: Créer l'application de plateforme (index, rôles, réception)
+  ansible.builtin.file:
+    path: "{{ splunk_home }}/etc/apps/lab_platform/{{ item }}"
+    state: directory
+    owner: splunk
+    group: splunk
+    mode: "0750"
+  loop: [default, local, metadata]
+
+- name: Écrire la configuration de plateforme générée depuis l'inventaire
+  ansible.builtin.template:
+    src: "lab_platform/{{ item }}.j2"
+    dest: "{{ splunk_home }}/etc/apps/lab_platform/{{ item }}"
+    owner: splunk
+    group: splunk
+    mode: "0640"
+  loop:
+    - default/app.conf
+    - local/indexes.conf
+    - local/authorize.conf
+    - local/inputs.conf
+    - metadata/local.meta
+  notify: Redémarrer Splunk
+
+- name: Déployer les applications du SOC (normalisation et détections versionnées)
+  ansible.builtin.copy:
+    src: "{{ lab_detections_dir }}/splunk/apps/{{ item }}"
+    dest: "{{ splunk_home }}/etc/apps/"
+    owner: splunk
+    group: splunk
+    mode: u=rwX,g=rX,o=
+  loop:
+    - TA-soc-lab
+    - soc_lab
+  notify: Redémarrer Splunk
+
+- name: Créer le lookup des indicateurs MISP s'il n'existe pas (rempli par le lot 9)
+  ansible.builtin.copy:
+    content: "ioc,type,event_id,category,comment\n"
+    dest: "{{ splunk_home }}/etc/apps/soc_lab/lookups/misp_ioc.csv"
+    owner: splunk
+    group: splunk
+    mode: "0644"
+    force: false
+
+- name: Relier les alertes à soc-responder (lot 7 actif)
+  ansible.builtin.template:
+    src: "soc_lab_local/{{ item }}.j2"
+    dest: "{{ splunk_home }}/etc/apps/soc_lab/local/{{ item }}"
+    owner: splunk
+    group: splunk
+    mode: "0600"   # contient le jeton secret du webhook
+  loop:
+    - alert_actions.conf
+    - savedsearches.conf
+  when: lab_lots.response | default(false)
+  no_log: true
+  notify: Redémarrer Splunk
+
+- name: Démarrer Splunk au démarrage
+  ansible.builtin.systemd_service:
+    name: Splunkd
+    state: started
+    enabled: true
+
+- name: Appliquer la configuration avant d'utiliser l'API
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre l'API de Splunk
+  ansible.builtin.uri:
+    url: "{{ splunk_api_url }}/services/server/health/splunkd?output_mode=json"
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [200, 401]
+  register: splunk_health
+  until: splunk_health.status in [200, 401]
+  retries: 40
+  delay: 5

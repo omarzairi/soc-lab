@@ -1,0 +1,12 @@
+# Géré par Ansible (rôle splunk) : liste soc_indexes (group_vars/all/soc.yml).
+# Un index par source (cahier 4.1) : droits, rétention et recherches ciblées.
+{% for index in soc_indexes %}
+
+# {{ index.description }}
+[{{ index.name }}]
+homePath = $SPLUNK_DB/{{ index.name }}/db
+coldPath = $SPLUNK_DB/{{ index.name }}/colddb
+thawedPath = $SPLUNK_DB/{{ index.name }}/thaweddb
+maxTotalDataSizeMB = {{ splunk_index_max_mb }}
+frozenTimePeriodInSecs = {{ splunk_index_retention_s }}
+{% endfor %}

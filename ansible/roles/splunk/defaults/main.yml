@@ -1,0 +1,19 @@
+splunk_home: /opt/splunk
+splunk_artifact: "{{ lab_artifacts['splunk-enterprise'] }}"
+splunk_api_url: "https://{{ lab_nics.socmgmt }}:8089"
+# Taille maximale par index (Mo) et rétention : valeurs de laboratoire.
+splunk_index_max_mb: 2048
+splunk_index_retention_s: 2592000   # 30 jours
+# Comptes de service et jetons d'API (contrat § 5 et § 8.4).
+splunk_service_accounts:
+  - { user: svc_grafana, role: lab_readonly, token: grafana, password: "{{ splunk_svc_grafana_password }}" }
+  - { user: svc_runner, role: lab_writer, token: runner, password: "{{ splunk_svc_runner_password }}" }
+  - { user: svc_responder, role: lab_writer, token: responder, password: "{{ splunk_svc_responder_password }}" }
+splunk_token_lifetime: "+365d"
+# Recherches qui déclenchent soc-responder quand le lot 7 est actif.
+splunk_responder_searches:
+  - SOC-ALR-02 Brute force SSH
+  - SOC-ALR-07 Web shell
+  - SOC-ALR-09 Interaction leurre
+  - SOC-ALR-10 IOC MISP
+  - SOC-COR-01 Scan puis brute force

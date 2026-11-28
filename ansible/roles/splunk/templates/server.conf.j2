@@ -1,0 +1,10 @@
+# Géré par Ansible (rôle splunk) : ne pas modifier à la main.
+[general]
+serverName = {{ inventory_hostname }}
+
+# TLS de splunkd (API REST 8089, utilisée par Grafana, purple, soc-responder)
+# et autorité de confiance pour la réception des forwarders (TLS mutuel).
+[sslConfig]
+serverCert = {{ lab_pki_host_pem }}
+sslRootCAPath = {{ lab_pki_ca_cert }}
+sslVersions = tls1.2

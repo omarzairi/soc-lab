@@ -1,0 +1,14 @@
+# Géré par Ansible (rôle splunk) : rôles des comptes de service.
+# lab_readonly : recherche seule sur les index du SOC (Grafana).
+[role_lab_readonly]
+importRoles = user
+srchIndexesAllowed = {{ soc_indexes | map(attribute='name') | join(';') }}
+srchIndexesDefault = nids_suricata;nids_zeek;hids_wazuh
+
+# lab_writer : en plus, écriture d'événements par l'API (receivers/simple)
+# et lecture de l'audit Splunk (alertes déclenchées) : lanceur purple et
+# soc-responder.
+[role_lab_writer]
+importRoles = lab_readonly
+srchIndexesAllowed = {{ soc_indexes | map(attribute='name') | join(';') }};_audit;_internal
+edit_tcp = enabled
