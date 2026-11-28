@@ -73,6 +73,10 @@ def settings(**overrides) -> Settings:
     return Settings(**base)
 
 
+# Jeton du webhook transmis dans l'en-tête Authorization (jamais dans l'URL).
+HOOK_HEADERS = {"Authorization": "Bearer " + "T" * 40}
+
+
 def client(fakes, clock=None, **overrides):
     app = create_app(
         settings(**overrides),
@@ -83,15 +87,17 @@ def client(fakes, clock=None, **overrides):
         playbooks=load_playbooks(HERE / "playbooks"),
         **({"clock": clock} if clock else {}),
     )
-    return TestClient(app)
+    return TestClient(app, headers=HOOK_HEADERS)
 
 
 def test_rejects_wrong_token_and_unknown_source():
     fakes = Fakes()
-    assert client(fakes).post("/hooks/WRONG", json=PAYLOAD).status_code == 403
+    wrong = {"Authorization": "Bearer WRONG"}
+    assert client(fakes).post("/hooks", json=PAYLOAD, headers=wrong).status_code == 403
+    assert client(fakes).post("/hooks/" + "T" * 40, json=PAYLOAD).status_code == 404
     assert (
         client(fakes, allowed_sources=["192.168.20.30"])
-        .post("/hooks/" + "T" * 40, json=PAYLOAD)
+        .post("/hooks", json=PAYLOAD)
         .status_code
         == 403
     )
@@ -100,7 +106,7 @@ def test_rejects_wrong_token_and_unknown_source():
 
 def test_dry_run_never_calls_wazuh_but_audits_the_decision():
     fakes = Fakes()
-    response = client(fakes).post("/hooks/" + "T" * 40, json=PAYLOAD)
+    response = client(fakes).post("/hooks", json=PAYLOAD)
     assert response.status_code == 202
     assert fakes.blocks == []
     contained = [e for e in fakes.events if e["event_type"] == "contained"]
@@ -113,7 +119,7 @@ def test_dry_run_never_calls_wazuh_but_audits_the_decision():
 
 def test_enabled_mode_blocks_on_the_target_agent_with_ttl():
     fakes = Fakes()
-    client(fakes, containment_mode="enabled").post("/hooks/" + "T" * 40, json=PAYLOAD)
+    client(fakes, containment_mode="enabled").post("/hooks", json=PAYLOAD)
     assert fakes.blocks == [("target", "192.168.10.10", 300)]
 
 
@@ -124,7 +130,7 @@ def test_protected_networks_are_never_blocked():
     assert can_block("192.168.10.10", ["192.168.20.0/24"], [])[0] is True
     fakes = Fakes()
     payload = {**PAYLOAD, "result": {**PAYLOAD["result"], "src": "192.168.20.1"}}
-    client(fakes, containment_mode="enabled").post("/hooks/" + "T" * 40, json=payload)
+    client(fakes, containment_mode="enabled").post("/hooks", json=payload)
     assert fakes.blocks == []
     assert any(e["event_type"] == "skipped" for e in fakes.events)
 
@@ -138,8 +144,8 @@ def test_same_alert_and_source_handled_once_within_window():
     assert dedup.claim(("a", "1.2.3.4"), now=701) is True
     fakes = Fakes()
     c = client(fakes, containment_mode="enabled")
-    c.post("/hooks/" + "T" * 40, json=PAYLOAD)
-    c.post("/hooks/" + "T" * 40, json=PAYLOAD)
+    c.post("/hooks", json=PAYLOAD)
+    c.post("/hooks", json=PAYLOAD)
     assert len(fakes.blocks) == 1
 
 
@@ -159,7 +165,7 @@ def test_mode_api_requires_admin_token_and_switches_mode():
 def test_share_is_skipped_when_misp_is_disabled():
     fakes = Fakes()
     payload = {**PAYLOAD, "search_name": "SOC-ALR-09 Interaction leurre"}
-    client(fakes).post("/hooks/" + "T" * 40, json=payload)
+    client(fakes).post("/hooks", json=payload)
     assert fakes.sightings == []
     assert any(e["event_type"] == "skipped" and e["playbook"] == "honeypot" for e in fakes.events)
 
@@ -178,10 +184,10 @@ def test_playbooks_cover_contract_triggers():
 def test_web_shell_playbook_opens_case_without_containment():
     fakes = Fakes()
     payload = {**PAYLOAD, "search_name": "SOC-ALR-07 Web shell"}
-    client(fakes, containment_mode="enabled").post("/hooks/" + "T" * 40, json=payload)
+    client(fakes, containment_mode="enabled").post("/hooks", json=payload)
     assert fakes.alerts and fakes.blocks == []
 
 
 @pytest.mark.parametrize("bad", [{}, {"search_name": "x"}])
 def test_malformed_payload_is_rejected(bad):
-    assert client(Fakes()).post("/hooks/" + "T" * 40, json=bad).status_code == 422
+    assert client(Fakes()).post("/hooks", json=bad).status_code == 422

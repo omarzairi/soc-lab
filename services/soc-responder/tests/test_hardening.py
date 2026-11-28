@@ -10,7 +10,7 @@ from test_responder import PAYLOAD, Fakes, client
 
 from responder.guardrails import can_block
 
-HOOK = "/hooks/" + "T" * 40
+HOOK = "/hooks"
 ADMIN = {"Authorization": "Bearer " + "A" * 40}
 
 
@@ -57,7 +57,8 @@ def test_unparsable_alert_time_falls_back_to_reception_time():
 
 
 def test_non_ascii_token_is_refused_not_a_server_error():
-    assert client(Fakes()).post("/hooks/%C3%A9", json=PAYLOAD).status_code == 403
+    headers = {"Authorization": "Bearer é".encode("latin-1")}  # octets bruts
+    assert client(Fakes()).post(HOOK, json=PAYLOAD, headers=headers).status_code == 403
 
 
 # --- blocage limité à la destination -------------------------------------------

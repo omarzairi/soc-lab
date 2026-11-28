@@ -128,7 +128,7 @@ def test_alert_action_builds_contract_payload():
         "session_key": "SECRET",
         "server_uri": "https://127.0.0.1:8089",
         "configuration": {
-            "url": "https://soar.socmgmt:8443/hooks/T",
+            "url": "https://soar.socmgmt:8443/hooks",
             "ca_file": "/etc/lab/pki/ca.crt",
         },
         "result": {
@@ -158,7 +158,43 @@ def test_alert_action_builds_contract_payload():
 def test_alert_action_refuses_plain_http():
     action = load_action()
     try:
-        action.check_url("http://soar.socmgmt:8443/hooks/T")
+        action.check_url("http://soar.socmgmt:8443/hooks")
     except ValueError:
         return
     raise AssertionError("une adresse http:// doit être refusée")
+
+
+def test_alert_action_sends_the_token_in_a_header_read_from_a_file(tmp_path, monkeypatch):
+    # Le jeton n'est ni dans l'URL (journaux d'accès, messages d'erreur) ni
+    # dans un paramètre de configuration lisible par l'API REST de Splunk.
+    action = load_action()
+    token_file = tmp_path / "soc_responder.token"
+    token_file.write_text("W" * 40 + "\n", encoding="utf-8")
+    sent = {}
+
+    class Response:
+        status = 202
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, context=None, timeout=None):
+        sent["url"] = request.full_url
+        sent["auth"] = request.get_header("Authorization")
+        return Response()
+
+    monkeypatch.setattr(action.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(action.ssl, "create_default_context", lambda cafile=None: None)
+    status = action.send(
+        {"search_name": "x"},
+        "https://soar.socmgmt:8443/hooks",
+        "/etc/lab/pki/ca.crt",
+        5,
+        token_file=str(token_file),
+    )
+    assert status == 202
+    assert sent["url"] == "https://soar.socmgmt:8443/hooks"
+    assert sent["auth"] == "Bearer " + "W" * 40

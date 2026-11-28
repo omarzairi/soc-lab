@@ -3,7 +3,8 @@
 ## Ce que ça fait
 
 Une alerte Splunk (action `soc_responder` de l'application `soc_lab`) arrive
-en HTTPS sur `https://soar.socmgmt:8443/hooks/<jeton>`. Le service choisit le
+en HTTPS sur `https://soar.socmgmt:8443/hooks` (jeton dans l'en-tête
+`Authorization`). Le service choisit le
 **playbook** associé au nom de l'alerte et exécute ses étapes :
 
 | Étape | Effet |
