@@ -1,0 +1,23 @@
+#!/usr/sbin/nft -f
+# Géré par Ansible (rôle isolation) : ne pas modifier à la main.
+# Liste blanche de SORTIE de l'attaquant pendant les attaques (cahier § 4.7).
+# Table séparée, chargée par « lab isolate » et supprimée par « lab connect » :
+# elle ne survit pas à un redémarrage (la vérification d'isolement le détecte).
+# Une table nftables qui refuse suffit à bloquer un paquet, même si une autre
+# table (inet lab) l'accepte.
+table inet lab_isolation
+delete table inet lab_isolation
+
+table inet lab_isolation {
+	chain output {
+		type filter hook output priority filter; policy drop;
+		oif "lo" accept comment "boucle locale"
+		# Réponses aux connexions entrantes autorisées (SSH du contrôleur).
+		ct state established,related accept comment "réponses"
+		# Seule destination d'attaque possible : le réseau surveillé.
+		ip daddr {{ lab_networks.monitored.cidr }} accept comment "réseau surveillé"
+		# Heure du laboratoire (chrony) sur le réseau d'administration.
+		ip daddr {{ lab_ips.controller.admin }} udp dport 123 accept comment "NTP du contrôleur"
+		limit rate 10/minute burst 20 packets log prefix "lab-isolation: " level warn
+	}
+}

@@ -1,0 +1,11 @@
+# « lab connect » : rétablit le NAT (mises à jour des paquets, des règles ET
+# Open, des flux MISP). Refusé tant qu'une campagne d'attaque est en cours.
+- name: Reconnexion du laboratoire
+  hosts: all
+  become: true
+  tags: [isolation]
+  tasks:
+    - name: Reconnecter la machine
+      ansible.builtin.include_role:
+        name: isolation
+        tasks_from: connect.yml

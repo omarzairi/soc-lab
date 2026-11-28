@@ -1,0 +1,11 @@
+# « lab isolate » : coupe le NAT de toutes les machines et restreint la
+# sortie de Kali au réseau surveillé (cahier § 4.7). Idempotent.
+- name: Isolement du laboratoire avant les attaques
+  hosts: all
+  become: true
+  tags: [isolation]
+  tasks:
+    - name: Isoler la machine
+      ansible.builtin.include_role:
+        name: isolation
+        tasks_from: isolate.yml
