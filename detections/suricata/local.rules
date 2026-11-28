@@ -1,0 +1,275 @@
+# =============================================================================
+# Règles Suricata locales du laboratoire SOC (lot 2.3 du cahier des charges)
+# =============================================================================
+# Déployé par le rôle Ansible « suricata » dans /var/lib/suricata/rules/local.rules
+# et chargé à côté de suricata.rules (ET Open, géré par suricata-update) et de
+# misp.rules (indicateurs MISP, lot 9).
+#
+# Conventions (docs/fr/contrats.md, § 9.1) :
+#   - SID 1000001 à 1000019, réservés au laboratoire (plage « locale » standard
+#     de Snort/Suricata : 1 000 000 à 1 999 999, jamais utilisée par ET) ;
+#   - « msg » en ASCII, préfixé par « SOCLAB » pour filtrer d'un coup nos règles
+#     dans Splunk (alert.signature="SOCLAB*") ;
+#   - « metadata » porte la technique et la tactique MITRE ATT&CK : Suricata les
+#     recopie dans alert.metadata d'eve.json, d'où le champ mitre_technique_id
+#     de Splunk (contrat § 8.3) ;
+#   - « priority » (ou celle de la classtype) devient alert.severity :
+#     1 = haute, 2 = moyenne, 3 = basse ;
+#   - chaque règle est précédée d'un bloc qui explique sa logique, ses faux
+#     positifs connus et le réglage choisi pour les limiter.
+#
+# Une règle peut tenir sur plusieurs lignes : une ligne terminée par « \ » se
+# poursuit sur la suivante (lecture plus facile, format accepté par Suricata).
+#
+# Vérification : detections/tests/suricata/run.sh (suricata -T + rejeu des pcaps).
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# SID 1000001 - Scan de ports SYN (S1, nmap -sS) - T1046 Network Service Discovery
+# Logique : un scan SYN envoie un paquet SYN seul (sans ACK) vers beaucoup de
+#   ports en peu de temps. On compte ces SYN par adresse source ; au-delà de
+#   30 en 10 secondes, on alerte UNE fois par fenêtre (« type both » : seuil +
+#   limite), ce qui évite des centaines d'alertes pour un seul scan.
+# « flow:stateless » : la règle regarde chaque paquet, même hors session TCP
+#   établie (un SYN de scan ne crée jamais de session complète).
+# « tcp.flags:S,CE » : SYN seul, en ignorant les bits ECN (CWR/ECE) que
+#   certains systèmes positionnent.
+# Faux positifs et réglage : un navigateur ouvre vite des dizaines de
+#   connexions vers 80/443 et Hydra vers 22. Ces ports de service sont exclus
+#   (« ![22,80,443] ») : le scan touche surtout des ports fermés, il reste
+#   détecté, alors que la navigation et le brute force (règle 1000007) ne
+#   déclenchent pas cette règle.
+# -----------------------------------------------------------------------------
+alert tcp any any -> $HOME_NET ![22,80,443] (msg:"SOCLAB Scan de ports SYN (seuil par source)"; \
+    flow:stateless; tcp.flags:S,CE; \
+    threshold:type both, track by_src, count 30, seconds 10; \
+    reference:url,attack.mitre.org/techniques/T1046/; classtype:attempted-recon; \
+    metadata:mitre_tactic_id TA0007, mitre_tactic_name Discovery, mitre_technique_id T1046, mitre_technique_name Network_Service_Discovery, created_at 2026_11_28; \
+    sid:1000001; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000002 - Injection SQL dans l'URI HTTP (S3, sqlmap/DVWA) - T1190
+# Logique : « http.uri » est l'URI normalisée par Suricata (%27 -> '), puis
+#   « url_decode » transforme aussi les « + » en espaces. L'expression
+#   régulière cherche les motifs typiques d'une injection :
+#     - UNION [ALL] SELECT (extraction de données) ;
+#     - ' OR 'x'='x / ' AND 1=1 (contournement de condition ; les guillemets
+#       sont écrits \x27 et \x22 dans l'expression pour ne pas gêner l'analyse
+#       de la règle) ;
+#     - AND 1234=1234 sans guillemet (tests booléens de sqlmap) ;
+#     - SLEEP(, BENCHMARK( (injection en aveugle par délai) ;
+#     - EXTRACTVALUE(, UPDATEXML(, FLOOR(RAND(, GTID_SUBSET( (injection par
+#       message d'erreur MySQL, utilisée par sqlmap) ;
+#     - information_schema (énumération du schéma) ;
+#     - ORDER BY n-- / # (comptage des colonnes).
+# Faux positifs et réglage : un texte libre comme « union select committee »
+#   déclencherait la règle ; le risque est faible sur DVWA. Pour limiter le
+#   bruit d'un sqlmap (des milliers de requêtes), une seule alerte par source
+#   toutes les 30 secondes (« type limit »).
+# -----------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"SOCLAB Injection SQL dans l'URI HTTP"; \
+    flow:established,to_server; \
+    http.uri; url_decode; \
+    pcre:"/(?:union(?:\s|\/\*.*?\*\/)+(?:all\s+)?select|[\x27\x22)]\s*(?:or|and)\s+[\x27\x22]?\w+[\x27\x22]?\s*(?:=|like)|\s(?:or|and)\s+\d+\s*=\s*\d+|(?:sleep|benchmark|extractvalue|updatexml|gtid_subset)\s*\(|floor\s*\(\s*rand\s*\(|information_schema|order\s+by\s+\d+\s*(?:--|#))/i"; \
+    threshold:type limit, track by_src, count 1, seconds 30; \
+    reference:url,attack.mitre.org/techniques/T1190/; classtype:web-application-attack; \
+    metadata:mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public-Facing_Application, created_at 2026_11_28; \
+    sid:1000002; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000003 - Injection SQL dans le corps HTTP (POST) - T1190
+# Logique : même expression que 1000002, appliquée au corps de la requête
+#   (« http.request_body »). Un formulaire envoie son corps encodé
+#   (application/x-www-form-urlencoded : %27 pour ', + pour espace) et Suricata
+#   ne le décode pas : « url_decode » le fait avant la recherche.
+# « http.method; content:"POST" » restreint aux envois de formulaire.
+# Faux positifs et réglage : identiques à 1000002 (texte libre ressemblant à
+#   du SQL dans un formulaire) ; une alerte par source toutes les 30 secondes.
+# -----------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"SOCLAB Injection SQL dans le corps HTTP"; \
+    flow:established,to_server; \
+    http.method; content:"POST"; \
+    http.request_body; url_decode; \
+    pcre:"/(?:union(?:\s|\/\*.*?\*\/)+(?:all\s+)?select|[\x27\x22)]\s*(?:or|and)\s+[\x27\x22]?\w+[\x27\x22]?\s*(?:=|like)|\s(?:or|and)\s+\d+\s*=\s*\d+|(?:sleep|benchmark|extractvalue|updatexml|gtid_subset)\s*\(|floor\s*\(\s*rand\s*\(|information_schema|order\s+by\s+\d+\s*(?:--|#))/i"; \
+    threshold:type limit, track by_src, count 1, seconds 30; \
+    reference:url,attack.mitre.org/techniques/T1190/; classtype:web-application-attack; \
+    metadata:mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public-Facing_Application, created_at 2026_11_28; \
+    sid:1000003; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000004 - Outil sqlmap reconnu par son User-Agent (S3) - T1190
+# Logique : sqlmap s'annonce par défaut avec « sqlmap/<version>#stable
+#   (https://sqlmap.org) » (constante DEFAULT_USER_AGENT de sqlmap).
+# Limite : l'option --random-agent de sqlmap masque cet en-tête ; les règles
+#   1000002/1000003, qui regardent la charge utile, restent alors efficaces.
+#   C'est pourquoi la priorité est abaissée à 2 (indice d'outil, falsifiable),
+#   alors que l'injection elle-même est en priorité 1.
+# Réglage : une alerte par source et par minute (sqlmap envoie des milliers
+#   de requêtes).
+# -----------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"SOCLAB Outil sqlmap (User-Agent)"; \
+    flow:established,to_server; \
+    http.user_agent; content:"sqlmap/"; nocase; \
+    threshold:type limit, track by_src, count 1, seconds 60; \
+    reference:url,attack.mitre.org/techniques/T1190/; classtype:web-application-attack; priority:2; \
+    metadata:mitre_tactic_id TA0001, mitre_tactic_name Initial_Access, mitre_technique_id T1190, mitre_technique_name Exploit_Public-Facing_Application, created_at 2026_11_28; \
+    sid:1000004; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000005 - Scanner Nikto (S3) - T1595.002 Vulnerability Scanning
+# Logique : les anciennes versions de Nikto s'annoncent « (Nikto/x.y) ».
+#   Depuis Nikto 2.5.0 (version de Kali), le User-Agent par défaut est une
+#   chaîne Chrome 74 FIXE (« Chrome/74.0.3729.169 Safari/537.36 », fichier
+#   nikto.conf.default). Chrome 74 date de 2019 : aucun navigateur légitime
+#   du laboratoire ne l'utilise, la chaîne exacte est donc une bonne empreinte.
+#   L'expression accepte les deux formes.
+# Faux positifs : un vrai Chrome 74 (obsolète). Si Nikto est lancé avec
+#   « -useragent » personnalisé, la règle comportementale 1000012 (rafale de
+#   404) prend le relais.
+# Réglage : une alerte par source et par minute (Nikto envoie des milliers de
+#   requêtes).
+# -----------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"SOCLAB Outil Nikto (User-Agent)"; \
+    flow:established,to_server; \
+    http.user_agent; pcre:"/Nikto|Chrome\/74\.0\.3729\.169 Safari\/537\.36/i"; \
+    threshold:type limit, track by_src, count 1, seconds 60; \
+    reference:url,attack.mitre.org/techniques/T1595/002/; classtype:attempted-recon; \
+    metadata:mitre_tactic_id TA0043, mitre_tactic_name Reconnaissance, mitre_technique_id T1595.002, mitre_technique_name Vulnerability_Scanning, created_at 2026_11_28; \
+    sid:1000005; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000006 - Hydra contre un formulaire ou une authentification HTTP - T1110
+# Logique : les modules HTTP de Hydra envoient « Mozilla/4.0 (Hydra) »
+#   (http-get/http-head) ou « Mozilla/5.0 (Hydra) » (http-get-form,
+#   http-post-form), d'après le code source de Hydra. On cherche « (Hydra ».
+# Faux positifs : aucun navigateur n'envoie ce marqueur.
+# Réglage : une alerte par source et par minute.
+# -----------------------------------------------------------------------------
+alert http any any -> $HOME_NET any (msg:"SOCLAB Outil Hydra contre HTTP (User-Agent)"; \
+    flow:established,to_server; \
+    http.user_agent; content:"(Hydra"; nocase; \
+    threshold:type limit, track by_src, count 1, seconds 60; \
+    reference:url,attack.mitre.org/techniques/T1110/; classtype:suspicious-login; \
+    metadata:mitre_tactic_id TA0006, mitre_tactic_name Credential_Access, mitre_technique_id T1110, mitre_technique_name Brute_Force, created_at 2026_11_28; \
+    sid:1000006; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000007 - Brute force SSH (S2, Hydra) - T1110.001 Password Guessing
+# Logique : SSH est chiffré, Suricata ne voit pas les mots de passe. Il voit
+#   en revanche le DÉBIT de nouvelles connexions : Hydra en ouvre une par lot
+#   de tentatives (OpenSSH coupe après 6 échecs, MaxAuthTries). Au moins 5 SYN
+#   vers le port 22 en 60 secondes depuis une même source => une alerte par
+#   fenêtre.
+# Faux positifs : un administrateur qui enchaîne des commandes « ssh hôte cmd »
+#   (une connexion par commande). Le contrôleur Ansible passe par le réseau
+#   d'administration, que la sonde ne voit pas. Wazuh (règle 100100, échecs
+#   réels d'authentification) confirme ou infirme l'alerte : c'est le rôle de
+#   la corrélation SOC-COR-01.
+# -----------------------------------------------------------------------------
+alert tcp any any -> $HOME_NET 22 (msg:"SOCLAB Brute force SSH probable (debit de nouvelles connexions)"; \
+    flow:stateless; tcp.flags:S,CE; \
+    threshold:type both, track by_src, count 5, seconds 60; \
+    reference:url,attack.mitre.org/techniques/T1110/001/; classtype:suspicious-login; \
+    metadata:mitre_tactic_id TA0006, mitre_tactic_name Credential_Access, mitre_technique_id T1110.001, mitre_technique_name Password_Guessing, created_at 2026_11_28; \
+    sid:1000007; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000008 - Inondation SYN à débit limité (S5, hping3) - T1498.001
+# Logique : hping3 forge des SYN SANS option TCP (en-tête de 20 octets),
+#   alors que tous les vrais systèmes (Linux, Windows, nmap lui-même) ajoutent
+#   au moins l'option MSS. « tcp.hdr » donne l'en-tête TCP brut ; son octet 12
+#   vaut 0x50 quand la longueur d'en-tête est de 5 mots de 32 bits (20 octets,
+#   donc sans option). On compte ces SYN forgés PAR DESTINATION (« by_dst ») :
+#   hping3 peut usurper des adresses sources aléatoires (--rand-source).
+#   Seuil : 50 en 10 secondes (5 paquets/s), sous le débit volontairement
+#   limité du scénario S5.
+# Faux positifs et réglage : compter tous les SYN aurait fait sonner cette
+#   règle pendant un scan nmap (milliers de SYN/s) ou pendant Nikto/sqlmap
+#   (une connexion par requête). Le critère « sans option TCP » les écarte.
+# -----------------------------------------------------------------------------
+alert tcp any any -> $HOME_NET any (msg:"SOCLAB Inondation SYN (SYN forges sans option TCP)"; \
+    flow:stateless; tcp.flags:S,CE; \
+    tcp.hdr; content:"|50|"; offset:12; depth:1; \
+    threshold:type both, track by_dst, count 50, seconds 10; \
+    reference:url,attack.mitre.org/techniques/T1498/001/; classtype:attempted-dos; \
+    metadata:mitre_tactic_id TA0040, mitre_tactic_name Impact, mitre_technique_id T1498.001, mitre_technique_name Direct_Network_Flood, created_at 2026_11_28; \
+    sid:1000008; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000009 - Jeton piège transmis sur le réseau (lot 9) - T1552.001
+# Logique : la fausse clé AWS « AKIALABHONEYTKN00001 » (soc_honeytokens dans
+#   group_vars/all/soc.yml) n'existe que dans les fichiers pièges de la cible.
+#   La voir passer sur le réseau, dans un sens ou dans l'autre et sur n'importe
+#   quel port, prouve que quelqu'un a lu un fichier piège (par exemple
+#   /backup/.env téléchargé en HTTP après le scénario S3) ou réutilise la clé.
+#   Recherche sur le flux TCP brut réassemblé : fonctionne pour tout protocole
+#   en clair.
+# Faux positifs : aucun en principe (personne n'a de raison légitime de lire
+#   ces fichiers) : c'est tout l'intérêt d'un jeton piège. Priorité 1.
+# Limite : invisible si le contenu est chiffré (HTTPS, SSH) ou compressé (gzip).
+# -----------------------------------------------------------------------------
+alert tcp any any -> any any (msg:"SOCLAB Jeton piege AWS transmis sur le reseau"; \
+    flow:established; \
+    content:"AKIALABHONEYTKN00001"; fast_pattern; \
+    threshold:type limit, track by_src, count 1, seconds 60; \
+    reference:url,attack.mitre.org/techniques/T1552/001/; classtype:credential-theft; priority:1; \
+    metadata:mitre_tactic_id TA0006, mitre_tactic_name Credential_Access, mitre_technique_id T1552.001, mitre_technique_name Credentials_In_Files, created_at 2026_11_28; \
+    sid:1000009; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000010 - Shell inversé vers l'attaquant (lot 8) - T1059.004 Unix Shell
+# Logique : après compromission, la cible se connecte À l'attaquant (Kali,
+#   port 4444, valeur par défaut de Metasploit et des exemples « nc ») et lui
+#   envoie la sortie d'un shell. On détecte une session TCP établie, avec des
+#   données, d'une machine surveillée vers le port 4444. Le flux
+#   « attacker-callbacks » de config/lab.yml autorise exactement ce trafic
+#   pour que la sonde le voie.
+# Faux positifs : un service légitime sur 4444 (aucun dans le laboratoire).
+# Limite : un attaquant change facilement de port ; la règle illustre la
+#   détection, Wazuh (règle 100111, auditd) couvre l'exécution sur l'hôte.
+# Réglage : une alerte par source toutes les 5 minutes (une session = un shell).
+# -----------------------------------------------------------------------------
+alert tcp $HOME_NET any -> any 4444 (msg:"SOCLAB Shell inverse probable (session sortante vers 4444/tcp)"; \
+    flow:established,to_server; dsize:>0; \
+    threshold:type limit, track by_src, count 1, seconds 300; \
+    reference:url,attack.mitre.org/techniques/T1059/004/; classtype:command-and-control; \
+    metadata:mitre_tactic_id TA0002, mitre_tactic_name Execution, mitre_technique_id T1059.004, mitre_technique_name Unix_Shell, created_at 2026_11_28; \
+    sid:1000010; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000011 - Téléchargement d'un script par curl/wget (lot 8) - T1105
+# Logique : un serveur compromis récupère un outil avec curl ou wget
+#   (ex. « wget http://kali:8080/lab-implant.sh »). On combine deux indices :
+#   une URI qui se termine par « .sh » ET un User-Agent d'outil en ligne de
+#   commande (« curl/… » ou « Wget/… »). Un navigateur qui ouvre un .sh, ou
+#   curl qui télécharge une page, ne déclenchent pas la règle.
+# Faux positifs : un script d'installation légitime téléchargé par un
+#   administrateur (rare sur un serveur web, à vérifier au cas par cas).
+# -----------------------------------------------------------------------------
+alert http $HOME_NET any -> any any (msg:"SOCLAB Telechargement d'un script shell par curl ou wget"; \
+    flow:established,to_server; \
+    http.uri; content:".sh"; endswith; \
+    http.user_agent; pcre:"/^(?:curl|wget)\//i"; \
+    reference:url,attack.mitre.org/techniques/T1105/; classtype:bad-unknown; \
+    metadata:mitre_tactic_id TA0011, mitre_tactic_name Command_And_Control, mitre_technique_id T1105, mitre_technique_name Ingress_Tool_Transfer, created_at 2026_11_28; \
+    sid:1000011; rev:1;)
+
+# -----------------------------------------------------------------------------
+# SID 1000012 - Rafale de réponses 404 (scanner de contenu web) - T1595.003
+# Logique : comportementale, indépendante du User-Agent. Un scanner (Nikto,
+#   dirb, gobuster) demande des milliers de chemins qui n'existent pas : le
+#   serveur répond « 404 » en rafale au même client. On compte les réponses
+#   404 envoyées par un serveur surveillé vers une même destination (le
+#   client, « by_dst ») : 30 en 10 secondes => une alerte par fenêtre.
+#   Complète 1000005 quand le User-Agent est falsifié.
+# Faux positifs : un site cassé (liens morts) consulté par un robot
+#   d'indexation ; une navigation humaine reste très loin de 3 erreurs/s.
+# -----------------------------------------------------------------------------
+alert http $HOME_NET any -> any any (msg:"SOCLAB Rafale de reponses HTTP 404 (scanner de contenu web)"; \
+    flow:established,to_client; \
+    http.stat_code; content:"404"; \
+    threshold:type both, track by_dst, count 30, seconds 10; \
+    reference:url,attack.mitre.org/techniques/T1595/003/; classtype:attempted-recon; \
+    metadata:mitre_tactic_id TA0043, mitre_tactic_name Reconnaissance, mitre_technique_id T1595.003, mitre_technique_name Wordlist_Scanning, created_at 2026_11_28; \
+    sid:1000012; rev:1;)
