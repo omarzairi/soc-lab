@@ -29,7 +29,11 @@ module LabVmware
       v.vmx["#{prefix}.present"] = 'TRUE'
       v.vmx["#{prefix}.connectionType"] = 'pvn'
       v.vmx["#{prefix}.pvnID"] = MONITORED_PVN_ID
-      v.vmx["#{prefix}.virtualDev"] = 'vmxnet3'
+      # Même pilote que les cartes créées par Vagrant (e1000e) : avec deux
+      # pilotes différents, l'ordre eth0…ethN dépendrait de l'ordre de
+      # chargement au démarrage, et l'adresse d'administration (ou le DHCP
+      # du NAT) pourrait tomber sur la carte du segment.
+      v.vmx["#{prefix}.virtualDev"] = 'e1000e'
       v.vmx["#{prefix}.addressType"] = 'static'
       v.vmx["#{prefix}.address"] = LabConfig.segment_mac('vmware_desktop', monitored)
     end
