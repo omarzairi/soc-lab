@@ -83,12 +83,31 @@
     mode: u=rwX,g=rX,o=
   notify: Redémarrer le forwarder
 
-- name: Activer le démarrage par systemd (accepte la licence)
-  ansible.builtin.command: >-
-    {{ splunk_uf_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunkfwd
-    --accept-license --answer-yes --no-prompt
-  args:
-    creates: /etc/systemd/system/SplunkForwarder.service
+- name: Lire si le démarrage par systemd est déjà activé
+  ansible.builtin.stat:
+    path: /etc/systemd/system/SplunkForwarder.service
+    get_checksum: false
+  register: splunk_uf_unit
+
+# La commande tourne en root et laisse dans SPLUNK_HOME des fichiers à root
+# que le forwarder, lancé sous splunkfwd, ne pourrait pas écrire : la
+# documentation du forwarder demande « chown -R splunkfwd:splunkfwd ».
+- name: Activer le démarrage par systemd et rendre le forwarder à son compte
+  when: not splunk_uf_unit.stat.exists
+  block:
+    - name: Activer le démarrage par systemd (accepte la licence)
+      ansible.builtin.command: >-
+        {{ splunk_uf_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunkfwd
+        --accept-license --answer-yes --no-prompt
+      args:
+        creates: /etc/systemd/system/SplunkForwarder.service
+
+    - name: Donner SPLUNK_HOME au compte splunkfwd (fichiers créés en root)
+      ansible.builtin.file:
+        path: "{{ splunk_uf_home }}"
+        owner: splunkfwd
+        group: splunkfwd
+        recurse: true
 
 - name: Démarrer le forwarder au démarrage
   ansible.builtin.systemd_service:
