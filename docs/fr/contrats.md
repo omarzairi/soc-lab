@@ -390,3 +390,47 @@ Points d'entrée, chacun autonome (code de sortie 0 = succès) et documenté :
 Pcaps de test : `detections/tests/pcaps/*.pcap`, générés de façon déterministe
 par `detections/tests/pcaps/generate.py` (scapy), complétés par les captures
 réelles de la sonde pendant les campagnes.
+
+## 16. Compléments d'interface
+
+### 16.1 Confinement par Wazuh (lots 3.4 et 7)
+
+- **Lot 3.4 (cahier, optionnel)** : réponse active native `firewall-drop` sur la
+  règle 100100, 180 s, activée seulement si `lab_settings.wazuh_active_response`.
+- **Lot 7** : le rôle `wazuh_agent` installe sur chaque agent le script de
+  réponse active **`lab-block`** (`/var/ossec/active-response/bin/lab-block`,
+  root:wazuh 0750) et la table nftables `inet lab_block` (ensemble `blocked`
+  de type `ipv4_addr` avec `flags timeout`, chaîne d'entrée qui rejette
+  `ip saddr @blocked`). Le rôle `nftables` ne touche jamais à cette table.
+  soc-responder l'appelle par l'API du manager :
+  `PUT /active-response?agents_list=<id>` avec
+  `{"command": "!lab-block", "arguments": ["add", "<ip>", "<ttl_s>"]}`
+  (blocage avec expiration native de l'élément nftables) ou
+  `{"command": "!lab-block", "arguments": ["release"]}` (vide l'ensemble).
+  Le script refuse lui-même toute adresse de `socmgmt` ou `admin`
+  (défense en profondeur). Utilisateur d'API dédié : **`soc-responder`**
+  (mot de passe `wazuh_api_responder_password`), droits limités à la lecture
+  des agents et à `active-response:command`.
+
+### 16.2 Cas de test Wazuh
+
+`detections/tests/wazuh/cases/*.yml` : liste de cas
+`{name, log, location (défaut « stdin »), log_format (défaut « syslog »),
+expected_rule}` ; `run.sh` les passe tous à `wazuh-logtest`. Le lot 9 ajoute
+`deception.yml` (journaux JSON de Cowrie, `log_format: json`).
+
+### 16.3 Charge utile de démonstration et indicateurs de campagne
+
+- Outil « déposé » par la technique T1105 : `purple/payloads/lab-implant.sh`
+  (script inoffensif, écrit par le lot 8). Le lot 9 calcule son SHA-256 au
+  provisionnement pour l'événement MISP de la campagne.
+- Domaine de commande et contrôle fictif de la campagne : `c2.lab-campaign.example`
+  (TLD réservé, jamais résolu hors du laboratoire) ; IP attaquante
+  `192.168.10.10`.
+
+### 16.4 SSH de la cible
+
+Le rôle `common` désactive l'authentification SSH par mot de passe partout
+(`common_sshd_password_authentication: false`). Seule la cible la réactive,
+dans `ansible/inventory/host_vars/target.yml`, pour les scénarios S2 (Hydra)
+et S4 (compte compromis). `PermitRootLogin no` reste appliqué partout.
