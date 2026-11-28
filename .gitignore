@@ -24,3 +24,7 @@ __pycache__/
 # Artefacts volumineux : ils vivent dans le magasin d'artefacts (D:\lab-store).
 *.box
 *.deb
+
+# Espaces de travail Claude Code (worktrees temporaires) et réglages locaux.
+.claude/worktrees/
+.claude/settings.local.json
