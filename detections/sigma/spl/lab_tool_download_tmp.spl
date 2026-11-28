@@ -1,0 +1,1 @@
+index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="EXECVE" (data.audit.execve.a0 IN ("wget", "curl")) (data.audit.execve.a2 IN ("/tmp/*", "/dev/shm/*", "/var/tmp/*"))

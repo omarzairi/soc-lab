@@ -1,0 +1,5 @@
+# Conversion Sigma → SPL (lot 8), versions épinglées (vérifiées le 2026-11-28).
+pysigma==2.1.2
+pysigma-backend-splunk==3.0.1
+sigma-cli==4.0.1
+PyYAML==6.0.4

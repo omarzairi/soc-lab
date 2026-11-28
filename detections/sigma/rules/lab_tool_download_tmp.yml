@@ -1,0 +1,21 @@
+title: Outil téléchargé vers un dossier temporaire
+id: 5a0c2a52-7d0e-4a73-9a5f-1f0f6d3a7c05
+status: experimental
+description: wget ou curl écrit dans /tmp, /dev/shm ou /var/tmp (adapté de SigmaHQ « Download File To Potentially Suspicious Directory »).
+references:
+  - https://attack.mitre.org/techniques/T1105/
+author: Équipe SOC ENICarthage
+date: 2026-11-28
+tags:
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  product: linux
+  service: auditd
+detection:
+  selection:
+    type: EXECVE
+    a0: [wget, curl]
+    a2|startswith: ['/tmp/', '/dev/shm/', '/var/tmp/']
+  condition: selection
+level: medium

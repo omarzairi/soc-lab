@@ -1,0 +1,21 @@
+title: Shell qui ouvre une connexion réseau (shell inversé)
+id: 5a0c2a52-7d0e-4a73-9a5f-1f0f6d3a7c04
+status: experimental
+description: bash ou dash appelle connect() vers une adresse IPv4, comportement d'un shell inversé.
+references:
+  - https://attack.mitre.org/techniques/T1059/004/
+author: Équipe SOC ENICarthage
+date: 2026-11-28
+tags:
+  - attack.execution
+  - attack.t1059.004
+logsource:
+  product: linux
+  service: auditd
+detection:
+  selection:
+    type: SYSCALL
+    key: reverse_shell
+    exe|endswith: ['/bash', '/dash']
+  condition: selection
+level: high
