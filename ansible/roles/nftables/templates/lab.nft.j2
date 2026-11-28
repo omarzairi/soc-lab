@@ -45,8 +45,13 @@ table inet lab {
 		ct state established,related accept comment "réponses"
 		ct state invalid drop comment "paquets incohérents"
 
-		# Renouvellement du bail DHCP de la carte NAT (réponse du serveur).
+		# Renouvellement du bail DHCP de la carte NAT (réponse du serveur, qui
+		# est dans le sous-réseau NAT quand celui-ci est connu).
+{% if nftables_nat_cidr %}
+		ip saddr {{ nftables_nat_cidr }} udp sport 67 udp dport 68 accept comment "DHCP"
+{% else %}
 		udp sport 67 udp dport 68 accept comment "DHCP"
+{% endif %}
 		# Découverte de voisins IPv6 (sans elle, le noyau multiplie les erreurs).
 		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept comment "IPv6 ND"
 {% if nftables_nat_cidr %}
