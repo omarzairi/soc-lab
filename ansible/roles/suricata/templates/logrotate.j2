@@ -1,0 +1,22 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Rotation des journaux de Suricata (le paquet du PPA n'en fournit pas).
+# Chaque jour, ou dès que {{ suricata_logrotate_maxsize }} sont dépassés au passage de
+# logrotate ; {{ suricata_logrotate_rotate }} générations conservées, compressées à partir
+# de la deuxième (delaycompress : Splunk UF peut finir de lire l'ancien fichier).
+{{ suricata_log_dir }}/*.log {{ suricata_log_dir }}/*.json {
+    daily
+    maxsize {{ suricata_logrotate_maxsize }}
+    rotate {{ suricata_logrotate_rotate }}
+    missingok
+    notifempty
+    compress
+    delaycompress
+    # Nouveau fichier : écrit par suricata, lisible par le groupe {{ suricata_log_group }} (Splunk UF).
+    create 0640 suricata {{ suricata_log_group }}
+    sharedscripts
+    postrotate
+        # SIGHUP : Suricata ferme et rouvre ses fichiers de journaux.
+        /usr/bin/systemctl kill --signal=HUP --kill-whom=main suricata.service >/dev/null 2>&1 || true
+    endscript
+}

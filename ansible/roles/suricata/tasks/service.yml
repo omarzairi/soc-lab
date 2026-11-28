@@ -1,0 +1,15 @@
+# Le service lui-même vient du paquet (suricata.service : AF_PACKET, utilisateur
+# « suricata ») ; le rôle n'y ajoute que l'ordre de démarrage (lab.conf).
+- name: Activer et démarrer Suricata
+  ansible.builtin.systemd_service:
+    name: suricata.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Activer le minuteur de mise à jour des règles ET Open
+  ansible.builtin.systemd_service:
+    name: lab-suricata-update.timer
+    enabled: true
+    state: started
+    daemon_reload: true
