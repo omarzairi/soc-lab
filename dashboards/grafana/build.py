@@ -197,13 +197,16 @@ def build() -> dict[str, dict]:
                 f"{det} | top limit=10 src | fields src count",
                 "src",
             ),
+            # Mêmes comptes que SOC-COR-02 : une détection peut porter plusieurs
+            # tactiques séparées par « | » (dc(tactic) compterait la chaîne entière).
             table(
                 "Chaînes d'attaque (score de risque)",
-                "Sources classées par risque cumulé et nombre de tactiques ATT&CK (corrélation SOC-COR-02).",
-                "index=soc_risk | stats sum(risk_score) as risque dc(tactic) as tactiques values(technique_id) as techniques by src | sort - risque",
+                "Sources classées par risque cumulé, techniques distinctes et tactiques ATT&CK (corrélation SOC-COR-02 : au moins 2 de chaque).",
+                'index=soc_risk | stats sum(risk_score) as risque values(tactic) as tactic_raw dc(technique_id) as nb_techniques values(technique_id) as techniques by src | eval tactic_list=mvdedup(split(mvjoin(tactic_raw, "|"), "|")), tactiques=mvcount(mvfilter(tactic_list!="unknown")) | sort - risque',
                 [
                     ("src", "Source", "string"),
                     ("risque", "Risque", "number"),
+                    ("nb_techniques", "Techniques distinctes", "number"),
                     ("tactiques", "Tactiques", "number"),
                     ("techniques", "Techniques", "string"),
                 ],

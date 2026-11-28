@@ -61,3 +61,25 @@ def test_every_panel_queries_splunk_through_infinity_within_time_range():
             assert form["exec_mode"] == "oneshot" and "__from" in form["earliest_time"]
             indexes = set(re.findall(r"index=([\w]+)", form["search"]))
             assert indexes <= INDEXES, (panel["title"], indexes - INDEXES)
+
+
+def test_risk_panel_counts_tactics_and_techniques_like_soc_cor_02():
+    # soc_risk.tactic peut valoir « initial-access|persistence|… » : dc(tactic)
+    # compterait la chaîne entière comme UNE tactique. Le panneau reprend le
+    # découpage et les critères de la corrélation SOC-COR-02.
+    conf = (REPO / "detections/splunk/apps/soc_lab/default/savedsearches.conf").read_text(
+        encoding="utf-8"
+    )
+    cor02 = conf.split("[SOC-COR-02 Score de risque]", 1)[1].split("\n[", 1)[0]
+    tactic_count = re.search(r"tactic_list=(mvdedup\(split\(mvjoin\(tactic_raw, \"\|\"\), \"\|\"\)\))", cor02)
+    assert tactic_count and "dc(technique_id)" in cor02
+    panels = [
+        p
+        for p in dashboards()["soc-overview"]["panels"]
+        if "index=soc_risk" in p["targets"][0]["url_options"]["body_form"][0]["value"]
+    ]
+    assert panels
+    for panel in panels:
+        search = panel["targets"][0]["url_options"]["body_form"][0]["value"]
+        assert "dc(tactic)" not in search, panel["title"]
+        assert tactic_count.group(1) in search and "dc(technique_id)" in search, panel["title"]
