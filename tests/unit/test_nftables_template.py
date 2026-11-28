@@ -82,3 +82,21 @@ def test_extra_rules_rendered_with_comment_and_prerouting_chain_only_when_needed
     text = render("decoy", nftables_extra_prerouting_rules=extra)
     assert "type nat hook prerouting priority dstnat; policy accept;" in text
     assert f"# SSH du leurre vers Cowrie\n\t\t{redirect}" in text
+
+
+def test_decoy_cowrie_ports_follow_the_flow_matrix():
+    # Matrice : Kali → leurre 22/23 (honeypot), cible → leurre 22 (lateral-decoy).
+    cfg = config_with_all_lots()
+    group_vars = yaml.safe_load(
+        (REPO / "ansible" / "inventory" / "group_vars" / "decoys.yml").read_text(encoding="utf-8")
+    )
+    lab_ips = {name: vm.ips() for name, vm in cfg.vms.items()}
+    rules = [
+        jinja2.Template(r["rule"]).render(lab_ips=lab_ips, lab_nics=lab_ips["decoy"])
+        for r in group_vars["nftables_extra_input_rules"]
+    ]
+    target = lab_ips["target"]["monitored"]
+    kali = lab_ips["kali"]["monitored"]
+    target_rules = [r for r in rules if target in r]
+    assert target_rules and all("2223" not in r for r in target_rules)
+    assert any(kali in r and "2223" in r for r in rules)
