@@ -24,10 +24,12 @@ misp_payload_attribute: >-
        'value': lookup('ansible.builtin.file', misp_payload_path, rstrip=False) | hash('sha256')}]
      if lookup('ansible.builtin.fileglob', misp_payload_path) else [] }}
 # Campagne d'adversaire du laboratoire, décrite en code.
+# L'adresse de Kali reste un contexte (to_ids: false) : exportée, elle ferait
+# déclencher SOC-ALR-10 sur tout son trafic, ligne de base bénigne comprise.
 misp_campaign:
   info: "SOC lab - campagne d'attaque du laboratoire"
   attributes:
-    - { type: ip-src, category: Network activity, to_ids: true, value: 192.168.10.10, comment: "poste attaquant" }
+    - { type: ip-src, category: Network activity, to_ids: false, value: 192.168.10.10, comment: "poste attaquant" }
     - { type: domain, category: Network activity, to_ids: true, value: c2.lab-campaign.example, comment: "C2 fictif" }
     - { type: user-agent, category: Network activity, to_ids: false, value: "sqlmap", comment: "outil d'injection SQL" }
     - { type: user-agent, category: Network activity, to_ids: false, value: "Mozilla/4.0 (Hydra)", comment: "brute force HTTP" }

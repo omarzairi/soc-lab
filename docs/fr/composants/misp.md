@@ -4,9 +4,11 @@ MISP (`misp`, https://misp.socmgmt) stocke et partage des **indicateurs de
 compromission** (IOC). Dans le laboratoire, il ferme la boucle
 **détecter → répondre → partager → détecter plus vite** :
 
-1. **Campagne décrite en code** (rôle `misp`) : adresse de l'attaquant,
-   domaine C2 fictif `c2.lab-campaign.example`, User-Agents d'outils,
-   empreinte SHA-256 de `lab-implant.sh`.
+1. **Campagne décrite en code** (rôle `misp`) : domaine C2 fictif
+   `c2.lab-campaign.example` et empreinte SHA-256 de `lab-implant.sh`
+   (indicateurs exportés, `to_ids`) ; adresse de l'attaquant et User-Agents
+   d'outils en simple contexte (`to_ids: false`), sans quoi SOC-ALR-10 se
+   déclencherait sur tout le trafic de Kali, ligne de base comprise.
 2. **Exports automatiques** toutes les 15 min (rôle `misp_export`,
    `POST /attributes/restSearch`, routes modernes ; les anciennes
    `/events/nids` et `/events/csv` sont dépréciées) :
