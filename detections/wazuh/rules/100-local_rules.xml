@@ -198,18 +198,21 @@
     <group>lab_command_and_control,audit,</group>
   </rule>
 
-  <!-- 100113 : pulvérisation de mots de passe : échecs SSH sur 4 comptes
-       DIFFÉRENTS depuis la même source en 5 minutes (un brute force vise un
-       compte, une pulvérisation essaie un mot de passe sur beaucoup). -->
-  <rule id="100113" level="10" frequency="4" timeframe="300">
-    <if_matched_group>authentication_failed</if_matched_group>
+  <!-- 100113 : pulvérisation de mots de passe. Un brute force vise UN compte ;
+       une pulvérisation essaie peu de mots de passe sur BEAUCOUP de comptes,
+       dont la plupart n'existent pas. On compte donc les tentatives sur des
+       comptes inexistants (règle 5710) depuis la même source : 6 en 5 min. -->
+  <rule id="100113" level="10" frequency="6" timeframe="300">
+    <if_matched_sid>5710</if_matched_sid>
     <same_srcip />
-    <different_dstuser />
-    <description>SSH : pulvérisation de mots de passe depuis $(srcip) (plusieurs comptes)</description>
+    <description>SSH : pulvérisation de mots de passe depuis $(srcip) (comptes multiples)</description>
     <mitre>
       <id>T1110.003</id>
     </mitre>
     <group>authentication_failures,lab_bruteforce,</group>
+  </rule>
+
+</group>
   </rule>
 
 </group>
