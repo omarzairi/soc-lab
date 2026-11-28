@@ -18,11 +18,13 @@
     # Splunk et l'agent Wazuh : fichiers 0644 dans un dossier 0755.
     - { path: /var/log/cowrie, owner: "{{ cowrie_uid }}", group: adm, mode: "0755" }
 
+# Contenu en ASCII STRICT, commentaires compris : Cowrie lit ce fichier avec
+# encoding="ascii" (core/auth.py) et un accent ferait échouer toute connexion.
 - name: Définir les comptes acceptés par le leurre (identifiants du jeton piège)
   ansible.builtin.copy:
     content: |
-      # Géré par Ansible (rôle cowrie) : format utilisateur:uid:mot_de_passe.
-      # « ! » devant un mot de passe = refusé. Seul le compte de l'appât entre.
+      # Gere par Ansible (role cowrie) : format utilisateur:uid:mot_de_passe.
+      # "!" devant un mot de passe = refuse. Seul le compte de l'appat entre.
       root:x:!*
       {{ soc_honeytokens.db_user }}:x:{{ soc_honeytokens.db_password }}
     dest: /opt/cowrie/userdb.txt
