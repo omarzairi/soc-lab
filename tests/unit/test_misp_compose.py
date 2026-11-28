@@ -3,7 +3,9 @@
 Depuis misp-docker 2.5.x, misp-core ne contient plus que PHP-FPM (port 9002
 interne) : le HTTPS est servi par le conteneur misp-nginx, qui doit donc
 recevoir les certificats, la publication du port et le groupe lab-pki (nginx
-tourne sous l'UID 101 et la clé est en 0640 root:lab-pki).
+tourne sous l'UID 101 et la clé est en 0640 root:lab-pki). Le mot de passe de
+Valkey ne doit pas figurer sur la ligne de commande (visible par ps et
+docker inspect).
 """
 
 import json
@@ -33,8 +35,8 @@ VARIABLES = {
 
 def render(name: str) -> str:
     env = jinja2.Environment(trim_blocks=True, undefined=jinja2.StrictUndefined)
-    # Les valeurs par défaut du rôle sont des chaînes simples (images, URL).
-    variables = {k: v for k, v in DEFAULTS.items() if isinstance(v, str) and "{{" not in v}
+    # Valeurs par défaut du rôle sans expression Jinja (images, URL, UID).
+    variables = {k: v for k, v in DEFAULTS.items() if not (isinstance(v, str) and "{{" in v)}
     variables.update(VARIABLES)
     return env.from_string((ROLE / "templates" / name).read_text(encoding="utf-8")).render(
         **variables
@@ -87,3 +89,15 @@ def test_nginx_does_not_receive_the_secrets():
     assert "env_file" not in nginx
     assert "AdminPw" not in json.dumps(nginx)
 
+
+def test_valkey_password_is_not_on_the_command_line():
+    redis = services()["redis"]
+    assert REDIS_PASSWORD not in json.dumps(redis)
+    assert "--requirepass" not in json.dumps(redis)
+
+
+def test_valkey_reads_its_password_from_a_mounted_file():
+    redis = services()["redis"]
+    target = redis["command"][-1]
+    assert any(v.endswith(f":{target}:ro") for v in redis["volumes"])
+    assert f"requirepass {REDIS_PASSWORD}" in render("valkey.conf.j2").splitlines()

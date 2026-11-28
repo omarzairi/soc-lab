@@ -24,6 +24,17 @@
     - { src: compose.yml.j2, dest: compose.yml, mode: "0640" }
   no_log: true
 
+# Lu dans le conteneur par l'utilisateur valkey (UID fixe de l'image) ; sur
+# l'hôte, /opt/misp (0750 root) en interdit l'accès aux autres comptes.
+- name: Écrire la configuration de Valkey (mot de passe)
+  ansible.builtin.template:
+    src: valkey.conf.j2
+    dest: /opt/misp/valkey.conf
+    owner: "{{ misp_valkey_uid }}"
+    group: "{{ misp_valkey_uid }}"
+    mode: "0600"
+  no_log: true
+
 - name: Démarrer MISP
   community.docker.docker_compose_v2:
     project_src: /opt/misp
