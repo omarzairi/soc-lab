@@ -3,7 +3,11 @@
 id: S3
 name: Scan web et injection SQL (Nikto, sqlmap)
 description: Nikto limité à 2 minutes, puis sqlmap sur le module SQL Injection de DVWA.
-techniques: [T1190, T1595.002]
+# Nikto : scan de vulnérabilités (T1595.002, User-Agent, SID 1000005) qui
+# demande des milliers de chemins absents (T1595.003, rafale de 404,
+# SID 1000012) ; sqlmap : injection SQL (T1190). Chaque détection attendue
+# est créditée à la technique de sa règle (detections/attack/*.csv).
+techniques: [T1190, T1595.002, T1595.003]
 steps:
   - { on: kali, run: "nikto -h http://192.168.10.20/dvwa/ -maxtime 120s -nointeractive -ask no", timeout: 300 }
   - on: kali
@@ -15,6 +19,8 @@ steps:
       sid=$(awk '/PHPSESSID/ {print $7}' "$jar") &&
       sqlmap -u "http://192.168.10.20/dvwa/vulnerabilities/sqli/?id=1&Submit=Submit" --cookie="PHPSESSID=$sid; security=low" --batch --dbs --threads=2 --time-sec=2
 expected:
-  - { name: Suricata injection SQL / outil, source: suricata, search: "index=nids_suricata event_type=alert signature_id IN (1000002, 1000003, 1000004, 1000012)", min_count: 1, technique: T1190 }
+  - { name: Suricata injection SQL / sqlmap, source: suricata, search: "index=nids_suricata event_type=alert signature_id IN (1000002, 1000003, 1000004)", min_count: 1, technique: T1190 }
+  - { name: Suricata 1000005 Nikto, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000005", min_count: 1, technique: T1595.002 }
+  - { name: Suricata 1000012 rafale de 404, source: suricata, search: "index=nids_suricata event_type=alert signature_id=1000012", min_count: 1, technique: T1595.003 }
   - { name: Wazuh 100104 Apache, source: wazuh, search: "index=hids_wazuh rule_id=100104", min_count: 1, technique: T1190 }
   - { name: Zeek SQLi / outil, source: zeek, search: "index=nids_zeek sourcetype=zeek:notice note IN (\"SOCLab::SQL_Injection\", \"SOCLab::HTTP_Attack_Tool\")", min_count: 1, technique: T1190 }

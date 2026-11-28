@@ -1,5 +1,6 @@
 """Lanceur purple : verrou de sécurité, scénarios, mesures et rapports."""
 
+import csv
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -95,6 +96,41 @@ def test_repository_scenarios_are_valid_and_cover_s1_to_s5():
     assert {"benign", "S1", "S2", "S3", "S4", "S5"} <= ids
     for scenario in loaded:
         assert scenarios.validate(scenario) == [], scenario["id"]
+
+
+def detection_ids(search: str, field: str) -> list[str]:
+    """Identifiants cités par une recherche : « champ=valeur » ou « champ IN (…) »."""
+    ids = re.findall(rf'\b{field}="?([\w:.]+)', search)
+    for group in re.findall(rf"\b{field} IN \(([^)]*)\)", search):
+        ids += [value.strip().strip('"') for value in group.split(",")]
+    return ids
+
+
+def test_scenario_techniques_match_the_attack_mapping():
+    # Le registre et la couche ATT&CK créditent chaque détection attendue à
+    # SA technique (champ technique, sinon la première du scénario, comme
+    # purple/runner.py). Elle doit être celle de detections/attack/*.csv pour
+    # chaque règle citée, et chaque technique jouée doit être mesurée.
+    mapping: dict[tuple[str, str], set[str]] = {}
+    for path in sorted((REPO / "detections" / "attack").glob("*.csv")):
+        for row in csv.DictReader(path.open(encoding="utf-8")):
+            mapping.setdefault((row["source"], row["detection_id"]), set()).add(row["technique_id"])
+    fields = {"suricata": "signature_id", "wazuh": "rule_id", "zeek": "note", "cowrie": "eventid"}
+    errors = []
+    for scenario in scenarios.load_all(REPO / "purple" / "scenarios"):
+        credited = set()
+        for expected in scenario["expected"]:
+            technique = expected.get("technique") or scenario["techniques"][0]
+            credited.add(technique)
+            field = fields.get(expected["source"])
+            for detection in detection_ids(expected["search"], field) if field else []:
+                known = mapping.get((expected["source"], detection), set())
+                if technique not in known:
+                    errors.append(f"{scenario['id']} : {detection} relève de {known}, pas {technique}")
+        if scenario["expected"]:
+            for technique in set(scenario["techniques"]) ^ credited:
+                errors.append(f"{scenario['id']} : {technique} jouée ou créditée sans l'autre")
+    assert not errors
 
 
 def test_x6_clears_its_log_with_a_call_that_log_tamper_audits():
