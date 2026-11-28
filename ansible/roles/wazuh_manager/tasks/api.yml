@@ -1,0 +1,192 @@
+# =============================================================================
+# API du manager (port 55000) : certificat de l'ICP du laboratoire (les
+# clients vérifient TLS), mot de passe administrateur généré, et un compte
+# DÉDIÉ à soc-responder (lot 7) qui ne peut que lire les agents et lancer une
+# réponse active : principe du moindre privilège.
+# =============================================================================
+- name: Installer le certificat de l'ICP pour l'API
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/var/ossec/api/configuration/ssl/{{ item.dest }}"
+    remote_src: true
+    owner: wazuh
+    group: wazuh
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: "{{ lab_pki_host_cert }}", dest: server.crt, mode: "0644" }
+    - { src: "{{ lab_pki_host_key }}", dest: server.key, mode: "0600" }
+  notify: Redémarrer le manager
+
+- name: Configurer l'API (HTTPS avec le certificat du laboratoire)
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible (rôle wazuh_manager) : ne pas modifier à la main.
+      host: ['0.0.0.0']
+      port: 55000
+      https:
+        enabled: yes
+        key: "server.key"
+        cert: "server.crt"
+        use_ca: False
+    dest: /var/ossec/api/configuration/api.yaml
+    owner: wazuh
+    group: wazuh
+    mode: "0640"
+  notify: Redémarrer le manager
+
+- name: Appliquer la configuration avant d'utiliser l'API
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre l'API du manager
+  ansible.builtin.wait_for:
+    host: "{{ lab_nics.socmgmt }}"
+    port: 55000
+    timeout: 180
+
+- name: S'authentifier avec le mot de passe du laboratoire
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/user/authenticate"
+    method: POST
+    user: wazuh
+    password: "{{ wazuh_api_admin_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+    status_code: [200, 401]
+  register: wazuh_manager_auth
+  no_log: true
+
+- name: Remplacer le mot de passe par défaut (premier provisionnement)
+  when: wazuh_manager_auth.status == 401
+  no_log: true
+  block:
+    - name: S'authentifier avec le mot de passe par défaut du paquet
+      ansible.builtin.uri:
+        url: "{{ wazuh_manager_api_url }}/security/user/authenticate"
+        method: POST
+        user: wazuh
+        password: "{{ wazuh_manager_api_default_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: wazuh_manager_default_auth
+
+    - name: Lire l'identifiant de l'utilisateur wazuh
+      ansible.builtin.uri:
+        url: "{{ wazuh_manager_api_url }}/security/users?search=wazuh"
+        headers:
+          Authorization: "Bearer {{ wazuh_manager_default_auth.json.data.token }}"
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: wazuh_manager_users_default
+
+    - name: Définir le mot de passe administrateur du laboratoire
+      ansible.builtin.uri:
+        url: "{{ wazuh_manager_api_url }}/security/users/{{ (wazuh_manager_users_default.json.data.affected_items | selectattr('username', 'equalto', 'wazuh') | first).id }}"
+        method: PUT
+        body_format: json
+        body:
+          password: "{{ wazuh_api_admin_password }}"
+        headers:
+          Authorization: "Bearer {{ wazuh_manager_default_auth.json.data.token }}"
+        ca_path: "{{ lab_pki_ca_cert }}"
+      changed_when: true
+
+    - name: S'authentifier avec le nouveau mot de passe
+      ansible.builtin.uri:
+        url: "{{ wazuh_manager_api_url }}/security/user/authenticate"
+        method: POST
+        user: wazuh
+        password: "{{ wazuh_api_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: wazuh_manager_auth
+      retries: 5
+      delay: 3
+      until: wazuh_manager_auth.status == 200
+
+- name: Retenir le jeton d'administration
+  ansible.builtin.set_fact:
+    wazuh_manager_headers:
+      Authorization: "Bearer {{ wazuh_manager_auth.json.data.token }}"
+  no_log: true
+
+- name: Lire les utilisateurs, rôles et politiques de l'API
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/{{ item }}?limit=500"
+    headers: "{{ wazuh_manager_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  loop: [users, roles, policies]
+  register: wazuh_manager_security
+  no_log: true
+
+- name: Créer la politique, le rôle et l'utilisateur de soc-responder s'ils manquent
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/{{ item.kind }}"
+    method: POST
+    body_format: json
+    body: "{{ item.body }}"
+    headers: "{{ wazuh_manager_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  when: item.name not in (wazuh_manager_security.results[item.index].json.data.affected_items | map(attribute=item.key) | list)
+  changed_when: true
+  no_log: true
+  loop:
+    - kind: policies
+      index: 2
+      key: name
+      name: lab_responder
+      body: { name: lab_responder, policy: "{{ wazuh_manager_responder_policy }}" }
+    - kind: roles
+      index: 1
+      key: name
+      name: lab_responder
+      body: { name: lab_responder }
+    - kind: users
+      index: 0
+      key: username
+      name: "{{ wazuh_manager_responder_user }}"
+      body: { username: "{{ wazuh_manager_responder_user }}", password: "{{ wazuh_api_responder_password }}" }
+
+- name: Relire les identifiants après création
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/{{ item }}?limit=500"
+    headers: "{{ wazuh_manager_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  loop: [users, roles, policies]
+  register: wazuh_manager_security
+  no_log: true
+
+- name: Retenir les identifiants numériques
+  ansible.builtin.set_fact:
+    wazuh_manager_responder_user_obj: "{{ wazuh_manager_security.results[0].json.data.affected_items | selectattr('username', 'equalto', wazuh_manager_responder_user) | first }}"
+    wazuh_manager_responder_role: "{{ wazuh_manager_security.results[1].json.data.affected_items | selectattr('name', 'equalto', 'lab_responder') | first }}"
+    wazuh_manager_responder_policy_obj: "{{ wazuh_manager_security.results[2].json.data.affected_items | selectattr('name', 'equalto', 'lab_responder') | first }}"
+  no_log: true
+
+- name: Rattacher la politique au rôle
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/roles/{{ wazuh_manager_responder_role.id }}/policies?policy_ids={{ wazuh_manager_responder_policy_obj.id }}"
+    method: POST
+    headers: "{{ wazuh_manager_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  when: wazuh_manager_responder_policy_obj.id not in (wazuh_manager_responder_role.policies | default([]))
+  changed_when: true
+  no_log: true
+
+- name: Rattacher le rôle à l'utilisateur soc-responder
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/users/{{ wazuh_manager_responder_user_obj.id }}/roles?role_ids={{ wazuh_manager_responder_role.id }}"
+    method: POST
+    headers: "{{ wazuh_manager_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  when: wazuh_manager_responder_role.id not in (wazuh_manager_responder_user_obj.roles | default([]))
+  changed_when: true
+  no_log: true
+
+- name: Vérifier que soc-responder peut s'authentifier
+  ansible.builtin.uri:
+    url: "{{ wazuh_manager_api_url }}/security/user/authenticate"
+    method: POST
+    user: "{{ wazuh_manager_responder_user }}"
+    password: "{{ wazuh_api_responder_password }}"
+    force_basic_auth: true
+    ca_path: "{{ lab_pki_ca_cert }}"
+  no_log: true

@@ -1,0 +1,18 @@
+# Version exacte du paquet (branche 4.x uniquement : la 5.0 casse l'API de
+# réponse active et déplace les règles vers l'indexeur).
+wazuh_manager_version: "{{ lab_versions.wazuh }}-1"
+wazuh_manager_repo_url: https://packages.wazuh.com/4.x/apt/
+wazuh_manager_gpg_url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+# Adresse de l'API vue depuis le manager lui-même (le certificat de l'ICP
+# couvre cette adresse IP).
+wazuh_manager_api_url: "https://{{ lab_nics.socmgmt }}:55000"
+# Mot de passe initial des utilisateurs d'API d'une installation par paquet.
+wazuh_manager_api_default_password: wazuh
+# Réponse active native du cahier (lot 3.4) : durée du blocage en secondes.
+wazuh_manager_ar_timeout: 180
+# Rôle d'API limité accordé à soc-responder (contrat § 16.1).
+wazuh_manager_responder_user: soc-responder
+wazuh_manager_responder_policy:
+  actions: ["active-response:command", "agent:read"]
+  resources: ["agent:id:*"]
+  effect: allow

@@ -1,0 +1,13 @@
+# =============================================================================
+# Rôle wazuh_manager : manager Wazuh 4.14 SEUL (lot 3 du cahier).
+# Pas d'indexeur ni de tableau de bord Wazuh : les alertes partent vers Splunk
+# (alerts.json lu par le forwarder), ce qui économise ~4 Go de RAM.
+# La configuration du paquet est conservée ; on lui ajoute un bloc
+# <ossec_config> géré par Ansible : Wazuh fusionne les sections successives,
+# ce qui garde visibles nos seuls écarts par rapport aux valeurs par défaut.
+# =============================================================================
+- name: Installer et configurer le manager
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configurer l'API du manager (TLS, comptes)
+  ansible.builtin.import_tasks: api.yml

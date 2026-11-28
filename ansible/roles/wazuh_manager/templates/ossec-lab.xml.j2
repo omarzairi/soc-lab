@@ -1,0 +1,44 @@
+<!--
+  Réglages du laboratoire, ajoutés APRÈS la configuration du paquet : Wazuh lit
+  les sections <ossec_config> dans l'ordre, les valeurs ci-dessous l'emportent.
+-->
+<ossec_config>
+  <global>
+    <!-- alerts.json : format lu par le forwarder Splunk (index hids_wazuh). -->
+    <jsonout_output>yes</jsonout_output>
+    <alerts_log>yes</alerts_log>
+    <email_notification>no</email_notification>
+    <!-- Laboratoire isolé : pas de recherche de mise à jour sur Internet. -->
+    <update_check>no</update_check>
+  </global>
+
+  <!-- Détection de vulnérabilités et indexeur désactivés : ils exigent
+       l'indexeur Wazuh (~4 Go de RAM, ~20 Go de disque). Les alertes vont
+       dans Splunk, qui joue ici le rôle de stockage et de recherche. -->
+  <vulnerability-detection>
+    <enabled>no</enabled>
+  </vulnerability-detection>
+  <indexer>
+    <enabled>no</enabled>
+  </indexer>
+
+  <!-- Enrôlement des agents protégé par mot de passe (etc/authd.pass). -->
+  <auth>
+    <disabled>no</disabled>
+    <port>1515</port>
+    <use_password>yes</use_password>
+  </auth>
+{% if lab_settings.wazuh_active_response | default(false) %}
+
+  <!-- Lot 3.4 du cahier (optionnel) : blocage automatique de l'IP source d'un
+       brute force SSH (règle 100100), sur l'agent qui l'a vu, pendant
+       {{ wazuh_manager_ar_timeout }} s. Activé par lab.yml (settings.wazuh_active_response). -->
+  <active-response>
+    <disabled>no</disabled>
+    <command>firewall-drop</command>
+    <location>local</location>
+    <rules_id>100100</rules_id>
+    <timeout>{{ wazuh_manager_ar_timeout }}</timeout>
+  </active-response>
+{% endif %}
+</ossec_config>

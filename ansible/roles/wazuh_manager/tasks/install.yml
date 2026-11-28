@@ -1,0 +1,89 @@
+- name: Créer le dossier des clés de dépôts apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Installer la clé de signature du dépôt Wazuh
+  ansible.builtin.get_url:
+    url: "{{ wazuh_manager_gpg_url }}"
+    dest: /etc/apt/keyrings/wazuh.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Déclarer le dépôt Wazuh 4.x (signé, réservé à ses paquets)
+  ansible.builtin.deb822_repository:
+    name: wazuh
+    types: [deb]
+    uris: ["{{ wazuh_manager_repo_url }}"]
+    suites: [stable]
+    components: [main]
+    signed_by: /etc/apt/keyrings/wazuh.asc
+
+- name: Installer le manager Wazuh à la version épinglée
+  ansible.builtin.apt:
+    name: "wazuh-manager={{ wazuh_manager_version }}"
+    update_cache: true
+    state: present
+
+- name: Bloquer les mises à jour du manager (éviter une 4.x → 5.0 accidentelle)
+  ansible.builtin.dpkg_selections:
+    name: wazuh-manager
+    selection: hold
+
+- name: Écrire le mot de passe d'enrôlement des agents
+  ansible.builtin.copy:
+    content: "{{ wazuh_enrollment_password }}\n"
+    dest: /var/ossec/etc/authd.pass
+    owner: root
+    group: wazuh
+    mode: "0640"
+  no_log: true
+  notify: Vérifier puis redémarrer le manager
+
+- name: Ajouter le bloc de configuration du laboratoire à ossec.conf
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} BLOC GÉRÉ PAR ANSIBLE (rôle wazuh_manager) -->"
+    insertafter: EOF
+    block: "{{ lookup('ansible.builtin.template', 'ossec-lab.xml.j2') }}"
+  notify: Vérifier puis redémarrer le manager
+
+- name: Déployer les règles locales du laboratoire (detections/wazuh/rules)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /var/ossec/etc/rules/
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+  loop: "{{ query('ansible.builtin.fileglob', lab_detections_dir ~ '/wazuh/rules/*.xml') }}"
+  notify: Vérifier puis redémarrer le manager
+
+- name: Déployer les décodeurs locaux (s'il y en a)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /var/ossec/etc/decoders/
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+  loop: "{{ query('ansible.builtin.fileglob', lab_detections_dir ~ '/wazuh/decoders/*.xml') }}"
+  notify: Vérifier puis redémarrer le manager
+
+- name: Déployer l'outil de rejeu des cas de test (vérification sur le manager)
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: "{{ lab_detections_dir }}/tests/wazuh/logtest_runner.py", dest: /var/ossec/lab-logtest_runner.py }
+
+- name: Démarrer le manager au démarrage
+  ansible.builtin.systemd_service:
+    name: wazuh-manager
+    state: started
+    enabled: true
