@@ -1,69 +1,109 @@
-# Installation de Zeek 8.0.x (binaires officiels, dépôt OBS security:zeek).
-# Comme pour Suricata : clé dédiée au dépôt, empreinte vérifiée, version bloquée.
-- name: Installer les outils nécessaires (GnuPG pour vérifier la clé, cron pour zeekctl)
+# Installation de Zeek 8.0.x (binaires officiels du projet OBS security:zeek)
+# depuis le MAGASIN D'ARTEFACTS : paquets épinglés par leur SHA-256 dans
+# config/artifacts.tsv, copiés par le contrôleur, vérifiés sur la sonde.
+# Le dépôt OBS n'est plus déclaré : sa clé de signature expirait le
+# 2026-12-02, et un dépôt à clé expirée fait échouer TOUT « apt update » de
+# la sonde (Suricata compris). Les dépendances (libpcap…) viennent de
+# l'archive Ubuntu.
+- name: Installer les outils nécessaires (cron pour zeekctl)
   ansible.builtin.apt:
     name:
       - ca-certificates
-      - gnupg
       - cron
     state: present
 
-- name: Créer le dossier des clés APT
+- name: Retirer le dépôt OBS déclaré par une version précédente du rôle
   ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-# force: true : OBS prolonge la validité de sa clé (expiration repoussée,
-# même empreinte) ; la retélécharger évite une clé expirée sur une sonde
-# ancienne. Le fichier ne change (changed) que lors de ces prolongations.
-- name: Télécharger la clé de signature du dépôt OBS
-  ansible.builtin.get_url:
-    url: "{{ zeek_obs_key_url }}"
-    dest: "{{ zeek_keyring }}"
-    owner: root
-    group: root
-    mode: "0644"
-    force: true
-
-- name: Lire l'empreinte de la clé téléchargée
-  ansible.builtin.command:
-    cmd: gpg --show-keys --with-colons {{ zeek_keyring }}
-  register: zeek_key_info
-  changed_when: false
-
-- name: Vérifier que la clé est bien celle du projet OBS « security »
-  ansible.builtin.assert:
-    that:
-      - ("fpr:::::::::" ~ zeek_obs_key_fingerprint ~ ":") in zeek_key_info.stdout
-    fail_msg: >-
-      La clé {{ zeek_keyring }} n'a pas l'empreinte attendue
-      {{ zeek_obs_key_fingerprint }} : dépôt refusé.
-    quiet: true
-
-- name: Déclarer le dépôt APT de Zeek (format deb822, clé limitée à ce dépôt)
-  ansible.builtin.template:
-    src: zeek-obs.sources.j2
-    dest: /etc/apt/sources.list.d/zeek-obs.sources
-    owner: root
-    group: root
-    mode: "0644"
-  register: zeek_repo
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/zeek-obs.sources
+    - /etc/apt/keyrings/zeek-obs.asc
 
 - name: Relever les paquets déjà installés
   ansible.builtin.package_facts:
     manager: apt
 
-# Le méta-paquet installe le moteur, zeekctl, zkg et les en-têtes ; tout va
-# dans {{ zeek_prefix }}. L'index APT est relu si le dépôt vient d'être ajouté
-# ou si Zeek n'est pas encore installé.
-- name: Installer Zeek
-  ansible.builtin.apt:
-    name: "{{ zeek_package }}"
-    state: present
-    update_cache: "{{ zeek_repo is changed or zeek_package not in ansible_facts.packages }}"
+- name: Installer Zeek s'il manque ou n'est pas à la version épinglée
+  when: >-
+    (zeek_package ~ '-core') not in ansible_facts.packages
+    or ansible_facts.packages[zeek_package ~ '-core'][0].version != zeek_store_version
+  block:
+    - name: Vérifier que les paquets sont dans le magasin d'artefacts (contrôleur)
+      ansible.builtin.stat:
+        path: "{{ lab_store_dir }}/{{ item.relpath }}"
+        get_checksum: false
+      loop: "{{ zeek_store_packages }}"
+      loop_control:
+        label: "{{ item.relpath | basename }}"
+      register: zeek_store_stat
+      delegate_to: localhost
+      become: false
+
+    - name: Exiger les paquets Zeek
+      ansible.builtin.assert:
+        that: zeek_store_stat.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          Paquets Zeek absents du magasin ({{ zeek_store_stat.results | rejectattr('stat.exists')
+          | map(attribute='item.relpath') | join(', ') }}) : lancer « lab store fetch » sur
+          l'hôte, puis relancer le provisionnement.
+        quiet: true
+
+    - name: Créer le dossier de copie des paquets
+      ansible.builtin.file:
+        path: "{{ zeek_store_copy_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copier les paquets depuis le magasin
+      ansible.builtin.copy:
+        src: "{{ lab_store_dir }}/{{ item.relpath }}"
+        dest: "{{ zeek_store_copy_dir }}/{{ item.relpath | basename }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ zeek_store_packages }}"
+      loop_control:
+        label: "{{ item.relpath | basename }}"
+
+    - name: Calculer l'empreinte des paquets copiés
+      ansible.builtin.stat:
+        path: "{{ zeek_store_copy_dir }}/{{ item.relpath | basename }}"
+        checksum_algorithm: sha256
+      loop: "{{ zeek_store_packages }}"
+      loop_control:
+        label: "{{ item.relpath | basename }}"
+      register: zeek_copied
+
+    - name: Refuser un paquet altéré ou incomplet (SHA-256 épinglée dans artifacts.tsv)
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.checksum
+        fail_msg: "Empreinte incorrecte pour {{ item.item.relpath | basename }} : relancer « lab store verify » sur l'hôte."
+        quiet: true
+      loop: "{{ zeek_copied.results }}"
+      loop_control:
+        label: "{{ item.item.relpath | basename }}"
+
+    # apt-get résout les dépendances entre les fichiers donnés et l'archive
+    # Ubuntu ; les paquets Zeek déjà bloqués (hold) peuvent être remplacés
+    # puisque la version est imposée explicitement.
+    - name: Installer Zeek et ses dépendances
+      ansible.builtin.command:
+        argv: >-
+          {{ ['apt-get', 'install', '-y', '--no-install-recommends', '--allow-change-held-packages']
+             + (zeek_store_packages | map(attribute='relpath') | map('basename')
+                | map('regex_replace', '^', zeek_store_copy_dir ~ '/') | list) }}
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: true
+
+  always:
+    - name: Supprimer les paquets copiés
+      ansible.builtin.file:
+        path: "{{ zeek_store_copy_dir }}"
+        state: absent
 
 - name: Relever la version installée
   ansible.builtin.package_facts:

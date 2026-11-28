@@ -77,15 +77,16 @@ jobs:
         # Les fichiers de /etc/suricata du paquet ne sont lisibles que par root
         # et le groupe suricata : le test tourne avec sudo (PATH conservé).
         run: sudo -E env "PATH=$PATH" bash detections/tests/suricata/run.sh
-      - name: Installer Zeek 8.0 (dépôt openSUSE OBS, paquet zeek-8.0)
+      # Même paquet que sur la sonde : épinglé (SHA-256) dans config/artifacts.tsv.
+      # Le dépôt OBS n'est pas déclaré (sa clé de signature expire).
+      - name: Installer Zeek 8.0 (paquet épinglé zeek-8.0-core)
         if: hashFiles('detections/tests/zeek/run.sh') != ''
         run: |
-          echo 'deb http://download.opensuse.org/repositories/security:/zeek/xUbuntu_24.04/ /' \
-            | sudo tee /etc/apt/sources.list.d/zeek.list
-          curl -fsSL https://download.opensuse.org/repositories/security:zeek/xUbuntu_24.04/Release.key \
-            | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/security_zeek.gpg > /dev/null
+          read -r url sum < <(awk -F'\t' '$1 == "zeek-8.0-core" { print $9, $8 }' config/artifacts.tsv)
+          curl -fsSL -o /tmp/zeek-core.deb "$url"
+          echo "$sum  /tmp/zeek-core.deb" | sha256sum -c -
           sudo apt-get update
-          sudo apt-get install -y zeek-8.0-core
+          sudo apt-get install -y /tmp/zeek-core.deb
           echo /opt/zeek/bin >> "$GITHUB_PATH"
       - name: Scripts Zeek (rejeu des pcaps → notices attendues)
         if: hashFiles('detections/tests/zeek/run.sh') != ''

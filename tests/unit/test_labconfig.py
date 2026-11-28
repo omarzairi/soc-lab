@@ -83,7 +83,8 @@ def test_hosts_entries_skip_capture_nic():
 
 def test_load_artifacts_skips_comments():
     artifacts = load_artifacts(CONFIG / "artifacts.tsv")
-    assert set(artifacts) == {
+    zeek = {key for key, a in artifacts.items() if a.relpath.startswith("packages/zeek/")}
+    assert set(artifacts) - zeek == {
         "ubuntu-vmware",
         "ubuntu-virtualbox",
         "kali-vmware",
@@ -91,6 +92,7 @@ def test_load_artifacts_skips_comments():
         "splunk-enterprise",
         "splunk-forwarder",
     }
+    assert len(zeek) == 10
     assert artifacts["splunk-enterprise"].algo == "sha512"
 
 
