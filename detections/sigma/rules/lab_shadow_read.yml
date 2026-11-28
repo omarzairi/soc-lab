@@ -14,7 +14,10 @@ logsource:
   service: auditd
 detection:
   selection:
-    type: PATH
+    # Wazuh regroupe SYSCALL, CWD et PATH en un événement et ne garde que le
+    # type du premier enregistrement (audit.type=SYSCALL) ; le nom du fichier
+    # vient de l'enregistrement PATH (audit.file.name).
+    type: SYSCALL
     name: /etc/shadow
   filter_legit:
     exe|endswith: ['/passwd', '/chage', '/unix_chkpwd', '/sshd', '/login', '/sudo', '/su', '/cron']

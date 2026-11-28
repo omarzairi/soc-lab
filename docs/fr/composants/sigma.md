@@ -14,10 +14,18 @@ ajoute `index=hids_wazuh sourcetype=wazuh:alerts` et renomme chaque champ
 auditd (`key`, `exe`, `name`, `a0`…) en champ Wazuh (`data.audit.key`…).
 
 ```text
-Sigma : type=PATH, name=/etc/shadow, exe pas un outil d'authentification
-SPL   : index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="PATH"
+Sigma : type=SYSCALL, name=/etc/shadow, exe pas un outil d'authentification
+SPL   : index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="SYSCALL"
         data.audit.file.name="/etc/shadow" NOT (data.audit.exe IN ("*/passwd", …))
 ```
+
+Wazuh regroupe les enregistrements d'un même événement d'audit (SYSCALL,
+EXECVE, CWD, PATH) en une seule alerte et ne garde dans `audit.type` que le
+type du **premier** (SYSCALL) : une règle qui filtre sur `type: PATH` ou
+`type: EXECVE` ne correspondrait jamais. Le nom de fichier (`audit.file.name`)
+et les arguments (`audit.execve.a0`…) viennent des enregistrements suivants
+du même événement. `tests/sigma/test_rules.py` le vérifie sur les cas rejoués
+par wazuh-logtest.
 
 `python detections/sigma/convert.py` régénère `detections/sigma/spl/` ; la CI
 (`check.sh`) échoue si une règle a changé sans que son SPL soit régénéré.

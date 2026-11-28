@@ -1,1 +1,1 @@
-index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="PATH" data.audit.file.name="/etc/shadow" NOT (data.audit.exe IN ("*/passwd", "*/chage", "*/unix_chkpwd", "*/sshd", "*/login", "*/sudo", "*/su", "*/cron"))
+index="hids_wazuh" sourcetype="wazuh:alerts" data.audit.type="SYSCALL" data.audit.file.name="/etc/shadow" NOT (data.audit.exe IN ("*/passwd", "*/chage", "*/unix_chkpwd", "*/sshd", "*/login", "*/sudo", "*/su", "*/cron"))
