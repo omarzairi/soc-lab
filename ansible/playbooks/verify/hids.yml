@@ -1,0 +1,84 @@
+# =============================================================================
+# Vérification du lot 3 (détection hôte) :
+#   - chaque agent est enrôlé et actif sur le manager (cahier 3.1) ;
+#   - les règles locales réagissent comme prévu dans wazuh-logtest (3.3) ;
+#   - un fichier PHP déposé dans /var/www déclenche bien la règle 100103
+#     (intégrité des fichiers en temps réel, 3.2) : test de bout en bout.
+# =============================================================================
+- name: Contrôles sur le manager Wazuh
+  hosts: wazuh_manager
+  become: true
+  gather_facts: false
+  tags: [hids]
+  tasks:
+    - name: Lister les agents connus du manager
+      ansible.builtin.command: /var/ossec/bin/agent_control -l
+      register: verify_agents
+      changed_when: false
+
+    - name: Exiger chaque agent attendu à l'état actif
+      ansible.builtin.assert:
+        that: verify_agents.stdout is regex('Name: ' ~ item ~ ',.*Active')
+        fail_msg: "L'agent Wazuh « {{ item }} » n'est pas actif sur le manager."
+      loop: "{{ groups['wazuh_agents'] | default([]) }}"
+
+    - name: Lire les cas de test du dépôt (sur le contrôleur)
+      ansible.builtin.set_fact:
+        verify_cases: "{{ verify_cases | default([]) + (lookup('ansible.builtin.file', item) | from_yaml) }}"
+      loop: "{{ query('ansible.builtin.fileglob', lab_detections_dir ~ '/tests/wazuh/cases/*.yml') }}"
+
+    - name: Préparer les cas de test pour le manager (JSON)
+      ansible.builtin.copy:
+        content: "{{ verify_cases | to_json }}"
+        dest: /var/ossec/lab-cases.json
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Rejouer les cas de test dans wazuh-logtest
+      ansible.builtin.command: /var/ossec/framework/python/bin/python3 /var/ossec/lab-logtest_runner.py /var/ossec/lab-cases.json
+      register: verify_logtest
+      changed_when: false
+
+    - name: Afficher le résultat des cas de test
+      ansible.builtin.debug:
+        var: verify_logtest.stdout_lines
+
+- name: Test de bout en bout de l'intégrité des fichiers (web shell)
+  hosts: target
+  become: true
+  gather_facts: false
+  tags: [hids]
+  tasks:
+    - name: Déposer un faux web shell inoffensif
+      ansible.builtin.copy:
+        content: "<?php /* fichier de test de lab verify, inoffensif */ ?>\n"
+        dest: /var/www/html/lab-verify-fim.php
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Attendre l'alerte 100103 sur le manager (FIM en temps réel)
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep '"id":"100103"' /var/ossec/logs/alerts/alerts.json | grep -c 'lab-verify-fim.php'
+      args:
+        executable: /bin/bash
+      register: verify_fim
+      delegate_to: "{{ groups['wazuh_manager'][0] }}"
+      changed_when: false
+      failed_when: false
+      until: verify_fim.stdout | default('0') | int > 0
+      retries: 20
+      delay: 6
+
+    - name: Retirer le faux web shell
+      ansible.builtin.file:
+        path: /var/www/html/lab-verify-fim.php
+        state: absent
+
+    - name: Exiger la détection du dépôt de fichier PHP
+      ansible.builtin.assert:
+        that: verify_fim.stdout | default('0') | int > 0
+        fail_msg: "Aucune alerte 100103 pour /var/www/html/lab-verify-fim.php : vérifier la FIM temps réel de l'agent."
+        success_msg: "Dépôt d'un fichier PHP détecté par Wazuh (règle 100103)."
