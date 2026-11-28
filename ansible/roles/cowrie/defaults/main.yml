@@ -2,3 +2,6 @@ cowrie_image: "cowrie/cowrie:{{ lab_versions.cowrie }}"
 # Utilisateur du conteneur officiel (image distroless) : propriétaire du journal.
 cowrie_uid: 999
 cowrie_hostname: backup01
+# Bannière SSH présentée par le leurre ; verify/deception.yml exige exactement
+# celle-ci sur 192.168.10.30:22 (preuve que la redirection mène à Cowrie).
+cowrie_ssh_version: "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"

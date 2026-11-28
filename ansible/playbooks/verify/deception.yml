@@ -1,21 +1,30 @@
 # Vérification du lot 9 (déception) : Cowrie écoute, la redirection 22 → 2222
-# du leurre fonctionne depuis Kali, et l'interaction est journalisée.
+# du leurre fonctionne depuis Kali (bannière EXACTE de Cowrie), et
+# l'interaction est journalisée.
 - name: Contacter le leurre depuis Kali
   hosts: attackers
   become: false
   gather_facts: false
   tags: [deception]
+  # Même source que le rôle : la bannière attendue est celle de ses valeurs.
+  vars_files:
+    - ../../roles/cowrie/defaults/main.yml
   tasks:
+    # Cowrie envoie sa version puis attend celle du client avant KEXINIT :
+    # lire une ligne, pas un nombre d'octets (head -c attendrait jusqu'au
+    # délai et la commande échouerait).
     - name: Lire la bannière SSH présentée par 192.168.10.30:22
-      ansible.builtin.command: timeout 5 bash -c 'exec 3<>/dev/tcp/{{ lab_ips.decoy.monitored }}/22; head -c 64 <&3'
+      ansible.builtin.command: timeout 5 bash -c 'exec 3<>/dev/tcp/{{ lab_ips.decoy.monitored }}/22; head -n 1 <&3'
       register: verify_banner
       changed_when: false
       when: "'decoy' in lab_ips"
 
     - name: Exiger la bannière de Cowrie (et non celle du vrai sshd)
       ansible.builtin.assert:
-        that: "'SSH-2.0' in verify_banner.stdout"
-        fail_msg: "Pas de bannière SSH sur le leurre : redirection nftables ou Cowrie à vérifier."
+        that: verify_banner.stdout | trim == cowrie_ssh_version
+        fail_msg: >-
+          Bannière reçue « {{ verify_banner.stdout | trim }} », attendue
+          « {{ cowrie_ssh_version }} » : redirection nftables ou Cowrie à vérifier.
       when: "'decoy' in lab_ips"
 
 - name: Journal du leurre
