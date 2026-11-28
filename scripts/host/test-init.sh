@@ -42,6 +42,7 @@ assert '[[ $rc -eq 0 && -n "$first" && "$first" == "$second" ]]' 'la clé SSH es
 # (c) Fournisseur détecté, droits de la clé.
 assert '[[ "$(cat "$copy/.lab/provider" 2>/dev/null)" == virtualbox ]]' 'fournisseur détecté : virtualbox'
 assert '[[ "$(stat -c %a "$key" 2>/dev/null)" == 600 ]]' 'la clé privée est en mode 600'
+assert '[[ "$(stat -c %a "$copy/.lab/secrets" 2>/dev/null)" == 700 ]]' "les secrets sont réservés à l'utilisateur (700)"
 
 # (d) up refuse un magasin incomplet, sans appeler Vagrant.
 mkdir -p "$LAB_STORE"

@@ -41,6 +41,8 @@ lab_init() {
   lab_check_prereqs || return 1
   echo "  OK        prérequis"
   mkdir -p "$state/ssh"
+  # Secrets écrits par le contrôleur (mots de passe, jetons, clé de l'AC).
+  mkdir -p "$state/secrets" && chmod 700 "$state/secrets"
   if [[ -f "$state/ssh/id_ed25519" ]]; then
     echo "  OK        clé SSH du laboratoire déjà présente (conservée)"
   else
