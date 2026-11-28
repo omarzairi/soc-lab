@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle splunk_uf) : ne pas modifier à la main.
+[sslConfig]
+sslRootCAPath = {{ lab_pki_ca_cert }}
+sslVersions = tls1.2
+
+# Le forwarder n'a pas besoin de son API d'administration (8089) : la couper
+# réduit la surface d'attaque des machines surveillées.
+[httpServer]
+disableDefaultPort = true

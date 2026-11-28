@@ -1,0 +1,10 @@
+# Géré par Ansible (rôle splunk_uf) : fichiers déclarés dans splunk_uf_monitors.
+[default]
+host = {{ inventory_hostname }}
+{% for monitor in splunk_uf_monitors %}
+
+[monitor://{{ monitor.path }}]
+disabled = 0
+index = {{ monitor.index }}
+sourcetype = {{ monitor.sourcetype }}
+{% endfor %}

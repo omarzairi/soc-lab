@@ -1,0 +1,97 @@
+# =============================================================================
+# Rôle splunk_uf : Universal Forwarder 10.6 (lot 4.2). Il lit les journaux
+# déclarés dans splunk_uf_monitors et les envoie à l'indexeur en TLS mutuel.
+# L'analyse JSON se fait ICI (INDEXED_EXTRACTIONS de l'application
+# TA-soc-lab, déployée aussi sur l'indexeur).
+# =============================================================================
+- name: Lire la version installée du forwarder
+  ansible.builtin.command: dpkg-query -W -f=${Version} splunkforwarder
+  register: splunk_uf_installed
+  changed_when: false
+  failed_when: false
+
+- name: Installer le forwarder depuis le magasin d'artefacts
+  when: splunk_uf_installed.rc != 0 or splunk_uf_artifact.version not in splunk_uf_installed.stdout
+  block:
+    - name: Copier le paquet depuis le magasin (contrôleur)
+      ansible.builtin.copy:
+        src: "{{ lab_store_dir }}/{{ splunk_uf_artifact.relpath }}"
+        dest: /var/tmp/splunkforwarder.deb
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Vérifier l'empreinte du paquet (SHA-512 épinglée)
+      ansible.builtin.stat:
+        path: /var/tmp/splunkforwarder.deb
+        checksum_algorithm: "{{ splunk_uf_artifact.algo }}"
+      register: splunk_uf_pkg
+
+    - name: Refuser un paquet altéré ou incomplet
+      ansible.builtin.assert:
+        that: splunk_uf_pkg.stat.checksum == splunk_uf_artifact.checksum
+        fail_msg: "Empreinte du forwarder incorrecte : relancer « lab store verify » sur l'hôte."
+
+    - name: Installer le forwarder
+      ansible.builtin.apt:
+        deb: /var/tmp/splunkforwarder.deb
+  always:
+    - name: Supprimer le paquet copié
+      ansible.builtin.file:
+        path: /var/tmp/splunkforwarder.deb
+        state: absent
+
+- name: Donner au forwarder l'accès aux certificats et aux journaux
+  ansible.builtin.user:
+    name: splunkfwd
+    groups: "{{ [lab_pki_group] + splunk_uf_extra_groups }}"
+    append: true
+  notify: Redémarrer le forwarder
+
+- name: Définir le compte administrateur local (premier démarrage)
+  ansible.builtin.copy:
+    content: |
+      [user_info]
+      USERNAME = admin
+      PASSWORD = {{ splunk_uf_admin_password }}
+    dest: "{{ splunk_uf_home }}/etc/system/local/user-seed.conf"
+    owner: splunkfwd
+    group: splunkfwd
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Configurer l'envoi TLS, la confiance et les fichiers surveillés
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ splunk_uf_home }}/etc/system/local/{{ item }}"
+    owner: splunkfwd
+    group: splunkfwd
+    mode: "0600"
+  loop:
+    - outputs.conf
+    - server.conf
+    - inputs.conf
+  notify: Redémarrer le forwarder
+
+- name: Déployer l'application de normalisation (analyse JSON à la source)
+  ansible.builtin.copy:
+    src: "{{ lab_detections_dir }}/splunk/apps/TA-soc-lab"
+    dest: "{{ splunk_uf_home }}/etc/apps/"
+    owner: splunkfwd
+    group: splunkfwd
+    mode: u=rwX,g=rX,o=
+  notify: Redémarrer le forwarder
+
+- name: Activer le démarrage par systemd (accepte la licence)
+  ansible.builtin.command: >-
+    {{ splunk_uf_home }}/bin/splunk enable boot-start -systemd-managed 1 -user splunkfwd
+    --accept-license --answer-yes --no-prompt
+  args:
+    creates: /etc/systemd/system/SplunkForwarder.service
+
+- name: Démarrer le forwarder au démarrage
+  ansible.builtin.systemd_service:
+    name: SplunkForwarder
+    state: started
+    enabled: true
