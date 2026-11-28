@@ -14,7 +14,7 @@ services:
       COWRIE_SSH_LISTEN_ENDPOINTS: "tcp:2222:interface=0.0.0.0"
       COWRIE_TELNET_ENABLED: "yes"
       COWRIE_TELNET_LISTEN_ENDPOINTS: "tcp:2223:interface=0.0.0.0"
-      COWRIE_SSH_VERSION: "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"
+      COWRIE_SSH_VERSION: "{{ cowrie_ssh_version }}"
       COWRIE_OUTPUT_JSONLOG_ENABLED: "true"
     volumes:
       - /opt/cowrie/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
