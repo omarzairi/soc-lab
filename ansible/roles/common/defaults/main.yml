@@ -1,0 +1,24 @@
+# Valeurs par défaut du rôle common (socle de toutes les machines).
+
+# Authentification SSH par mot de passe : refusée partout, sauf sur la cible
+# (host_vars/target.yml) où les scénarios S2/S4 en ont besoin.
+common_sshd_password_authentication: false
+
+# Mise à niveau complète des paquets au PREMIER provisionnement : les images
+# de base sont figées (Bento 2025-10). Pas sur Kali : sa distribution
+# « rolling » ferait télécharger plusieurs Go à chaque construction.
+common_full_upgrade: "{{ ansible_facts['distribution'] != 'Kali' }}"
+
+# Outils de base utiles au diagnostic et aux autres rôles.
+common_packages:
+  - ca-certificates
+  - curl
+  - jq
+  - tcpdump
+  - ethtool
+  - acl
+  - rsync
+  - python3-cryptography   # modules community.crypto (ICP du laboratoire)
+
+# Journal systemd conservé entre les redémarrages, taille bornée.
+common_journald_max_use: 300M
