@@ -44,6 +44,7 @@ def register_markdown(run: dict, annotations: dict | None = None) -> str:
         f"- Isolement vérifié : {'oui' if iso.get('isolation_verified') else 'NON'} "
         f"(preuve du {iso.get('isolation_timestamp', '?')}) — Isolement vérifié avant toute attaque",
         f"- Instantané préalable : `{iso.get('snapshot', '?')}`",
+        *([f"- **Campagne arrêtée** : {run['aborted']}"] if run.get("aborted") else []),
         "",
         "| Scénario | Technique | Commande | Début | Alertes par outil | Délai de détection | Remarques | Corrections |",
         "|---|---|---|---|---|---|---|---|",
@@ -56,6 +57,8 @@ def register_markdown(run: dict, annotations: dict | None = None) -> str:
             remarks = (
                 remarks + " ; faux positifs : " + ", ".join(scenario["false_positives"])
             ).strip(" ;")
+        if scenario.get("error"):
+            remarks = (remarks + " ; ERREUR : " + scenario["error"].replace("|", "\\|")).strip(" ;")
         lines.append(
             f"| {scenario['id']} {scenario['name']} | {', '.join(scenario['techniques'])} | `{command}` "
             f"| {scenario['start']} | {_per_tool(scenario['results'])} | {_first_delay(scenario['results'])} "
