@@ -74,7 +74,9 @@ jobs:
           pip install jinja2 PyYAML==6.0.4
       - name: Règles Suricata (syntaxe + rejeu des pcaps)
         if: hashFiles('detections/tests/suricata/run.sh') != ''
-        run: bash detections/tests/suricata/run.sh
+        # Les fichiers de /etc/suricata du paquet ne sont lisibles que par root
+        # et le groupe suricata : le test tourne avec sudo (PATH conservé).
+        run: sudo -E env "PATH=$PATH" bash detections/tests/suricata/run.sh
       - name: Installer Zeek 8.0 (dépôt openSUSE OBS, paquet zeek-8.0)
         if: hashFiles('detections/tests/zeek/run.sh') != ''
         run: |

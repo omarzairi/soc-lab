@@ -9,6 +9,13 @@ exclude_paths:
   - .lab/
   - docs/
   - tests/fixtures/
+  # YAML qui n'est pas de l'Ansible (playbooks de soc-responder, scénarios,
+  # détections, CI) : à ne pas analyser comme des playbooks.
+  - services/
+  - purple/
+  - detections/
+  - dashboards/
+  - .github/
 
 # Les collections sont installées par le contrôleur et la CI
 # (ansible/requirements.yml), pas par ansible-lint lui-même.

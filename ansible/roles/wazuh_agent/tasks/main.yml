@@ -92,12 +92,7 @@
     group: root
     mode: "0644"
     validate: nft -c -f %s
-  register: wazuh_agent_nft
-
-- name: Charger la table de confinement
-  ansible.builtin.command: nft -f /etc/nftables.d/lab-block.nft
-  when: wazuh_agent_nft.changed
-  changed_when: true
+  notify: Charger la table de confinement
 
 - name: Installer le script de réponse active lab-block
   ansible.builtin.template:
