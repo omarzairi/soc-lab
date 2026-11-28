@@ -1,0 +1,24 @@
+# =============================================================================
+# « lab verify » : toutes les vérifications automatiques, lot par lot.
+# Chaque fichier peut aussi être lancé seul (« lab run verify/<lot>.yml »).
+# Les vérifications d'extension ne visent que les machines de leur lot : un
+# lot désactivé n'a pas de machine, sa vérification est simplement ignorée.
+# =============================================================================
+- name: Lot 1 - plateforme
+  ansible.builtin.import_playbook: verify/platform.yml
+- name: Lot 1.4 - duplication du trafic vers la sonde
+  ansible.builtin.import_playbook: verify/mirroring.yml
+- name: Lot 2 - détection réseau
+  ansible.builtin.import_playbook: verify/nids.yml
+- name: Lot 3 - détection hôte
+  ansible.builtin.import_playbook: verify/hids.yml
+- name: Lot 4 - SIEM
+  ansible.builtin.import_playbook: verify/siem.yml
+- name: Lot 5 - tableaux de bord
+  ansible.builtin.import_playbook: verify/dashboards.yml
+- name: Lot 7 - réponse automatisée
+  ansible.builtin.import_playbook: verify/response.yml
+- name: Lot 9 - leurres
+  ansible.builtin.import_playbook: verify/deception.yml
+- name: Lot 9 - renseignement sur la menace
+  ansible.builtin.import_playbook: verify/cti.yml
