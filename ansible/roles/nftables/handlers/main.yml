@@ -1,0 +1,4 @@
+# Recharge UNIQUEMENT la table du laboratoire (remplacement atomique).
+- name: Charger la table du laboratoire
+  ansible.builtin.command: nft -f /etc/nftables.d/lab.nft
+  changed_when: true
