@@ -75,6 +75,18 @@ def test_tool_download_case_replays_the_x3_command_line():
     assert re.findall(r' a\d+="([^"]*)"', case["log"]) == shlex.split(command)
 
 
+def test_compromise_rule_remembers_the_brute_force_until_s4():
+    # Campagne : S2 (brute force, 100100) puis S3 (web) puis S4 (connexion).
+    # 100101 doit encore se souvenir de S2 quand S4 se connecte : sa fenêtre
+    # couvre au moins les étapes de S3 (délais maximaux) et une attente de
+    # détection.
+    from purple import scenarios
+
+    s3 = next(s for s in scenarios.load_all(REPO / "purple" / "scenarios") if s["id"] == "S3")
+    s3_max = sum(int(step.get("timeout", 300)) for step in s3["steps"]) + int(s3.get("wait_s", 180))
+    assert int(all_rules()["100101"].get("timeframe")) >= s3_max
+
+
 def test_attack_fragment_matches_rule_mitre_ids():
     rows = []
     for name in ("wazuh.csv", "deception.csv"):

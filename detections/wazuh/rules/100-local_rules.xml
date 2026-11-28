@@ -33,9 +33,11 @@
   </rule>
 
   <!-- 100101 : connexion réussie APRÈS un brute force de la même source dans
-       les 10 minutes : le mot de passe a très probablement été deviné (S2 → S4).
-       Même schéma que la règle 40112 de Wazuh (succès suivant des échecs). -->
-  <rule id="100101" level="12" timeframe="600">
+       les 30 minutes : le mot de passe a très probablement été deviné (S2 → S4).
+       Même schéma que la règle 40112 de Wazuh (succès suivant des échecs).
+       30 min et non 10 : la campagne joue S3 (Nikto puis sqlmap, jusqu'à
+       15 min d'étapes et l'attente des détections) entre S2 et S4. -->
+  <rule id="100101" level="12" timeframe="1800">
     <if_group>authentication_success</if_group>
     <if_matched_sid>100100</if_matched_sid>
     <same_srcip />
