@@ -37,6 +37,9 @@
     - { src: wordlists/ssh-passwords.txt, mode: "0644" }
     - { src: payloads/lab-implant.sh, mode: "0755" }
 
+# Unité sans section [Install] (« static ») : elle ne peut pas être activée au
+# démarrage, seul le lanceur purple la démarre et l'arrête. Lui demander
+# « enabled: false » relançait « systemctl disable » (changed) à chaque passage.
 - name: Installer le petit serveur HTTP du scénario T1105 (démarré à la demande)
   ansible.builtin.template:
     src: lab-http.service.j2
@@ -45,9 +48,3 @@
     group: root
     mode: "0644"
   notify: Recharger systemd
-
-- name: Garder ce serveur arrêté hors des scénarios
-  ansible.builtin.systemd_service:
-    name: lab-http.service
-    enabled: false
-    daemon_reload: true
