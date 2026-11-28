@@ -61,6 +61,20 @@ def test_cases_are_well_formed():
         assert case.get("skip") or case.get("log") or case.get("logs"), case["name"]
 
 
+def test_tool_download_case_replays_the_x3_command_line():
+    # Le cas 100112 sert de référence aux règles Wazuh et Sigma : ses
+    # arguments EXECVE doivent être ceux que X3 exécute vraiment.
+    import re
+    import shlex
+
+    from purple import scenarios
+
+    case = next(c for c in all_cases() if c["expected_rule"] == 100112)
+    x3 = next(s for s in scenarios.load_all(REPO / "purple" / "scenarios") if s["id"] == "X3")
+    command = next(step["run"] for step in x3["steps"] if step["on"] == "target")
+    assert re.findall(r' a\d+="([^"]*)"', case["log"]) == shlex.split(command)
+
+
 def test_attack_fragment_matches_rule_mitre_ids():
     rows = []
     for name in ("wazuh.csv", "deception.csv"):
