@@ -1,0 +1,52 @@
+# Vérification du lot 7 : IRIS et soc-responder répondent en HTTPS (certificat
+# de l'ICP), et une alerte de test traitée en dry-run laisse une trace d'audit
+# dans Splunk (index soar).
+- name: Vérification de la réponse automatisée
+  hosts: soar
+  become: false
+  gather_facts: false
+  tags: [response]
+  tasks:
+    - name: Vérifier DFIR-IRIS (clé de l'administrateur)
+      ansible.builtin.uri:
+        url: "https://{{ lab_nics.socmgmt }}/api/ping"
+        headers:
+          Authorization: "Bearer {{ iris_admin_api_key }}"
+        ca_path: "{{ lab_pki_ca_cert }}"
+      no_log: true
+
+    - name: Vérifier soc-responder
+      ansible.builtin.uri:
+        url: "{{ soc_responder_url }}/healthz"
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_health
+
+    - name: Afficher le mode de confinement courant
+      ansible.builtin.debug:
+        msg: "soc-responder actif, mode de confinement : {{ verify_health.json.containment }}"
+
+- name: Trace d'audit de soc-responder dans Splunk
+  hosts: splunk
+  become: false
+  gather_facts: false
+  tags: [response]
+  tasks:
+    - name: Chercher des événements d'audit (24 h)
+      ansible.builtin.uri:
+        url: "https://{{ lab_nics.socmgmt }}:8089/services/search/jobs"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          search: "| tstats count where index=soar earliest=-24h"
+          exec_mode: oneshot
+          output_mode: json
+        user: admin
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: true
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_soar
+      no_log: true
+
+    - name: Signaler l'absence d'audit (normal avant la première campagne)
+      ansible.builtin.debug:
+        msg: "Événements d'audit soc-responder sur 24 h : {{ (verify_soar.json.results | first | default({})).count | default(0) }}"

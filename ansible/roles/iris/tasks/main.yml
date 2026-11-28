@@ -1,0 +1,48 @@
+# =============================================================================
+# Rôle iris : DFIR-IRIS v2.4.29 (gestion de cas, lot 7), d'après le fichier
+# docker-compose officiel du projet, images épinglées. Publié seulement sur
+# l'adresse socmgmt de la VM, en HTTPS avec le certificat de l'ICP du labo.
+# =============================================================================
+- name: Créer le dossier de l'application
+  ansible.builtin.file:
+    path: /opt/iris
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Écrire les secrets d'IRIS (.env, lisible par root seul)
+  ansible.builtin.template:
+    src: env.j2
+    dest: /opt/iris/.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Écrire la description des conteneurs
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/iris/compose.yml
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Démarrer IRIS (base, file de messages, application, travailleur, nginx)
+  community.docker.docker_compose_v2:
+    project_src: /opt/iris
+    state: present
+    wait: true
+    wait_timeout: 600
+
+- name: Attendre l'API d'IRIS et vérifier la clé de l'administrateur
+  ansible.builtin.uri:
+    url: "https://{{ lab_nics.socmgmt }}/api/ping"
+    headers:
+      Authorization: "Bearer {{ iris_admin_api_key }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  register: iris_ping
+  until: iris_ping.status == 200
+  retries: 40
+  delay: 10
+  no_log: true

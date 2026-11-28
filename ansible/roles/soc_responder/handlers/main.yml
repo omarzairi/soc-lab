@@ -1,0 +1,6 @@
+- name: Reconstruire soc-responder
+  community.docker.docker_compose_v2:
+    project_src: /opt/soc-responder
+    build: always
+    recreate: always
+    state: present
