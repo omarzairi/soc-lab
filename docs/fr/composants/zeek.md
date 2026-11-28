@@ -22,9 +22,9 @@ script permet d'y ajouter des détections : elles produisent des **notices**
 
 | Choix | Justification |
 |---|---|
-| Binaires officiels, dépôt openSUSE Build Service `security:zeek`, `xUbuntu_24.04` | Méthode recommandée par le projet Zeek ; Ubuntu ne fournit pas Zeek 8. |
+| Binaires officiels du projet openSUSE Build Service `security:zeek` (`xUbuntu_24.04`), **installés depuis le magasin d'artefacts** | Méthode recommandée par le projet Zeek (Ubuntu ne fournit pas Zeek 8). Les 10 paquets 8.0.11 sont épinglés par leur SHA-256 dans `config/artifacts.tsv` (`lab store fetch` les télécharge), copiés par le contrôleur et revérifiés sur la sonde. |
 | Paquet **`zeek-8.0`** (`config/versions.yml`), pas `zeek-lts` | `zeek-lts` est passé à la 9.0 (sortie le 2026-10-26) sans prévenir ; la 8.0 (8.0.11) est la LTS précédente, mûre. |
-| Clé `Release.key` retéléchargée à chaque passage, empreinte `F9FA0223…6DD785CA` vérifiée, `Signed-By` | OBS prolonge régulièrement la validité de sa clé (même empreinte) : une clé expirée bloquerait APT. |
+| Dépôt OBS **non déclaré** sur la sonde (retiré s'il l'avait été) | La clé de signature du dépôt (`F9FA0223…6DD785CA`) expirait le 2026-12-02 : un dépôt à clé expirée fait échouer tout `apt update` de la sonde. Les sommes épinglées ont été relevées le 2026-11-28 dans l'index `Packages`, lui-même vérifié par la signature de `Release`. |
 | `assert` sur la version 8.0 puis `hold` de `zeek-8.0`, `zeek-8.0-core`, `zeekctl-8.0` | Pas de mise à jour involontaire. |
 
 Tout est installé sous `/opt/zeek` (`bin/zeek`, `bin/zeekctl`, `etc/`,
@@ -132,7 +132,8 @@ Splunk.
 | Pas de `notice.log` | aucune détection (normal) ou scripts non chargés | `loaded_scripts.log` doit lister `site/lab/*.zeek` |
 | Splunk ne reçoit pas les journaux Zeek | droits | `ls -ld /opt/zeek/logs /opt/zeek/spool` : `2750 root zeek` ; `id splunkfwd` doit lister `zeek` |
 | `intel.log` jamais écrit | aucun indicateur, ou en-tête invalide | `head -1 …/intel/misp.intel` : `#fields` + tabulations ; `reporter.log` |
-| `apt update` : `EXPKEYSIG` sur le dépôt Zeek | clé OBS expirée sur la VM | relancer le rôle (il retélécharge la clé) |
+| « Paquets Zeek absents du magasin » | magasin incomplet | `lab store fetch` sur l'hôte, puis `lab provision --tags nids` |
+| `apt update` : `EXPKEYSIG` sur le dépôt Zeek | sonde provisionnée par une ancienne version du rôle | relancer le rôle : il retire le dépôt OBS |
 
 ## 9. Questions probables du jury
 
@@ -162,5 +163,6 @@ Splunk.
 - La mémoire de Zeek sur la sonde `lite` (`zeekctl top`).
 - La relecture automatique de `misp.intel` après un export MISP (lot 9) : une
   ligne `Intel` dans `reporter.log` puis des correspondances dans `intel.log`.
-- La date d'expiration de la clé OBS (2026-12-02 lors du relevé) : elle doit
-  avoir été prolongée par OBS ; sinon le rôle échouera à `apt update`.
+- Pourquoi Zeek vient du magasin et non du dépôt OBS : la clé de signature
+  du dépôt expirait le 2026-12-02 ; les paquets épinglés rendent l'installation
+  reproductible et indépendante de cette clé.

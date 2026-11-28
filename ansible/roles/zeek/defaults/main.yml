@@ -15,16 +15,14 @@ zeek_held_packages:
   - "{{ zeek_package }}"
   - "{{ zeek_package }}-core"
   - "{{ zeek_package | regex_replace('^zeek', 'zeekctl') }}"
-# Dépôt OBS « security:zeek » pour Ubuntu 24.04 (dépôt « plat » : pas de
-# composant, la suite est « / »).
-zeek_obs_distribution: "xUbuntu_{{ ansible_facts['distribution_version'] }}"
-zeek_obs_repo_url: "https://download.opensuse.org/repositories/security:/zeek/{{ zeek_obs_distribution }}/"
-zeek_obs_key_url: "https://download.opensuse.org/repositories/security:zeek/{{ zeek_obs_distribution }}/Release.key"
-# Empreinte de la clé « security OBS Project » (relevée le 2026-11-28). OBS
-# prolonge régulièrement la validité de cette clé sans en changer l'empreinte :
-# le rôle la retélécharge à chaque passage et vérifie l'empreinte.
-zeek_obs_key_fingerprint: "F9FA0223B56B116C363737EF5DA57BDD6DD785CA"
-zeek_keyring: /etc/apt/keyrings/zeek-obs.asc
+# Paquets officiels (projet OBS security:zeek) épinglés dans le magasin
+# d'artefacts : toutes les entrées de config/artifacts.tsv sous packages/zeek/.
+zeek_store_packages: >-
+  {{ lab_artifacts | dict2items | map(attribute='value')
+     | selectattr('relpath', 'match', '^packages/zeek/') | list }}
+# Version Debian complète, avec époque (« 1:8.0.11-0 »), du moteur épinglé.
+zeek_store_version: "{{ lab_artifacts[zeek_package ~ '-core'].version }}"
+zeek_store_copy_dir: /var/tmp/zeek-debs
 # Préfixe d'installation des paquets officiels.
 zeek_prefix: /opt/zeek
 
