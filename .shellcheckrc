@@ -1,0 +1,4 @@
+# Configuration de shellcheck pour tout le dépôt.
+# SC2016 : nos scripts écrivent VOLONTAIREMENT des « $ » littéraux entre
+# apostrophes (lignes ajoutées à .profile, assertions évaluées plus tard).
+disable=SC2016
