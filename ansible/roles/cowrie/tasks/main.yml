@@ -1,0 +1,63 @@
+# =============================================================================
+# Rôle cowrie : leurre SSH/Telnet (lot 9) sur « backup01 » (decoy, .30).
+# Aucun utilisateur légitime ne s'y connecte : toute interaction est une
+# alerte. Cowrie tourne en conteneur officiel (image sans shell), en réseau
+# hôte sur 2222/2223 ; nftables redirige 192.168.10.30:22/23 vers ces ports
+# (group_vars/decoys.yml), le vrai sshd restant réservé à l'administration.
+# =============================================================================
+- name: Créer les dossiers du leurre
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /opt/cowrie, owner: root, group: root, mode: "0755" }
+    # Journal JSON écrit par Cowrie (uid {{ cowrie_uid }}), lu par le forwarder
+    # Splunk et l'agent Wazuh : fichiers 0644 dans un dossier 0755.
+    - { path: /var/log/cowrie, owner: "{{ cowrie_uid }}", group: adm, mode: "0755" }
+
+- name: Définir les comptes acceptés par le leurre (identifiants du jeton piège)
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible (rôle cowrie) : format utilisateur:uid:mot_de_passe.
+      # « ! » devant un mot de passe = refusé. Seul le compte de l'appât entre.
+      root:x:!*
+      {{ soc_honeytokens.db_user }}:x:{{ soc_honeytokens.db_password }}
+    dest: /opt/cowrie/userdb.txt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Cowrie
+
+- name: Décrire le conteneur Cowrie
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/cowrie/compose.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Cowrie
+
+- name: Faire tourner les journaux du leurre
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible (rôle cowrie).
+      /var/log/cowrie/cowrie.json {
+          daily
+          rotate 7
+          compress
+          missingok
+          notifempty
+          copytruncate
+      }
+    dest: /etc/logrotate.d/cowrie
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Démarrer Cowrie
+  community.docker.docker_compose_v2:
+    project_src: /opt/cowrie
+    state: present

@@ -1,0 +1,19 @@
+# Cas de test des règles du leurre (120-deception_rules.xml) : lignes de
+# cowrie.json telles que Cowrie 3.x les écrit.
+- name: Connexion au leurre
+  location: /var/log/cowrie/cowrie.json
+  log_format: json
+  log: '{"eventid":"cowrie.session.connect","src_ip":"192.168.10.10","src_port":51000,"dst_ip":"192.168.10.30","dst_port":2222,"session":"a1b2c3d4","protocol":"ssh","message":"New connection","sensor":"backup01","timestamp":"2026-11-28T09:00:00.000000Z"}'
+  expected_rule: 100120
+
+- name: Connexion réussie avec les identifiants volés
+  location: /var/log/cowrie/cowrie.json
+  log_format: json
+  log: '{"eventid":"cowrie.login.success","username":"backup","password":"Backup2026!","src_ip":"192.168.10.10","session":"a1b2c3d4","message":"login attempt [backup/Backup2026!] succeeded","sensor":"backup01","timestamp":"2026-11-28T09:00:02.000000Z"}'
+  expected_rule: 100121
+
+- name: Commande tapée sur le leurre
+  location: /var/log/cowrie/cowrie.json
+  log_format: json
+  log: '{"eventid":"cowrie.command.input","input":"cat /etc/passwd","src_ip":"192.168.10.10","session":"a1b2c3d4","message":"CMD: cat /etc/passwd","sensor":"backup01","timestamp":"2026-11-28T09:00:05.000000Z"}'
+  expected_rule: 100122

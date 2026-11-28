@@ -1,0 +1,8 @@
+source,detection_id,detection_name,technique_id,technique_name,tactic
+wazuh,100120,Activité sur le leurre,T1021.004,SSH,lateral-movement
+wazuh,100121,Connexion réussie au leurre,T1021.004,SSH,lateral-movement
+wazuh,100122,Commande sur le leurre,T1059.004,Unix Shell,execution
+cowrie,cowrie.session.connect,Connexion au leurre,T1021.004,SSH,lateral-movement
+cowrie,cowrie.login.failed,Échec de connexion au leurre,T1110.001,Password Guessing,credential-access
+cowrie,cowrie.login.success,Connexion réussie au leurre,T1021.004,SSH,lateral-movement
+cowrie,cowrie.command.input,Commande sur le leurre,T1059.004,Unix Shell,execution
