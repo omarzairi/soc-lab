@@ -20,5 +20,10 @@ compromission** (IOC). Dans le laboratoire, il ferme la boucle
 Mémoire : misp-docker est prévu pour 6 à 8 Go ; tampon InnoDB ramené à
 512 Mo et mémoire PHP à 1 Go pour tenir dans la VM (5 Go en profil `full`).
 
-À vérifier sur le PC de test : étiquettes exactes des images misp-docker
-(`misp-core`, `misp-modules`) et chemin des certificats nginx dans l'image.
+Conteneurs : depuis misp-docker 2.5.x, `misp-core` ne contient plus que
+PHP-FPM (FastCGI sur 9002, réseau interne) ; le HTTPS est servi par
+`misp-nginx` (même étiquette que `misp-core`, utilisateur nginx UID 101,
+port 8443 publié en 443 sur l'adresse de gestion SOC, certificats montés dans
+`/etc/nginx/certs/{cert,key}.pem`, groupe `lab-pki` pour lire la clé).
+Étiquettes `misp-core`, `misp-nginx` et `misp-modules` vérifiées sur
+ghcr.io/misp/misp-docker.

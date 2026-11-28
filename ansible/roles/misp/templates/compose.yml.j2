@@ -22,20 +22,47 @@ services:
     restart: unless-stopped
     mem_limit: 512m
 
+  # PHP-FPM seulement (FastCGI sur 9002, état sur 9003, réseau interne) : le
+  # HTTPS est servi par misp-nginx.
   misp-core:
     image: {{ misp_core_image }}
     restart: unless-stopped
     env_file: .env
     depends_on: [redis, db, misp-modules]
+    volumes:
+      - misp_files:/var/www/MISP/app/files
+    mem_limit: 2048m
+
+  # Serveur web de MISP, réglé comme dans misp-docker : utilisateur nginx
+  # (UID 101), système de fichiers en lecture seule, aucune capacité.
+  misp-nginx:
+    image: {{ misp_nginx_image }}
+    restart: unless-stopped
+    depends_on: [misp-core]
+    # Pas de fichier .env : ce conteneur n'a besoin d'aucun secret.
+    environment:
+      BASE_URL: {{ misp_base_url }}
+      FASTCGI_LISTEN: misp-core:9002
+      FASTCGI_LISTEN_STATUS: misp-core:9003
     # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux analyst-misp,
-    # misp-export-pull, soar-misp-api).
+    # misp-export-pull, soar-misp-api) ; nginx écoute en 8443 (non privilégié).
     ports:
-      - "{{ lab_nics.socmgmt }}:443:443"
+      - "{{ lab_nics.socmgmt }}:443:8443"
+    # Groupe lab-pki (GID fixe) : lecture de la clé TLS (0640 root:lab-pki)
+    # par l'utilisateur nginx, sans être root.
+    group_add: ["{{ lab_pki_gid }}"]
     volumes:
       - {{ lab_pki_host_fullchain }}:/etc/nginx/certs/cert.pem:ro
       - {{ lab_pki_host_key }}:/etc/nginx/certs/key.pem:ro
-      - misp_files:/var/www/MISP/app/files
-    mem_limit: 2048m
+    user: nginx
+    read_only: true
+    tmpfs:
+      - /etc/nginx/conf.d:mode=0755,uid=101,gid=101
+      - /var/cache/nginx:mode=0755,uid=101,gid=101
+      - /tmp:mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
 
 volumes:
   mysql_data:
