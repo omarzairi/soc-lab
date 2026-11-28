@@ -1,0 +1,11 @@
+# Un fichier de règles invalide empêcherait le manager de redémarrer : on
+# vérifie d'abord la configuration complète (règles comprises).
+- name: Vérifier puis redémarrer le manager
+  ansible.builtin.command: /var/ossec/bin/wazuh-analysisd -t
+  changed_when: true
+  notify: Redémarrer le manager
+
+- name: Redémarrer le manager
+  ansible.builtin.systemd_service:
+    name: wazuh-manager
+    state: restarted
