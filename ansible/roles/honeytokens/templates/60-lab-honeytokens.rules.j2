@@ -1,0 +1,8 @@
+## Géré par Ansible (rôle honeytokens) : ne pas modifier à la main.
+## Lecture des jetons pièges (clé honeytoken → règle Wazuh 100105).
+## Le module d'intégrité de Wazuh (wazuh-syscheckd) lit ces fichiers pour en
+## calculer l'empreinte : il est exclu, sinon chaque analyse déclencherait
+## une fausse alerte.
+-a always,exit -F path=/var/www/html/backup/.env -F perm=r -F exe!=/var/ossec/bin/wazuh-syscheckd -k honeytoken
+-a always,exit -F path=/home/{{ soc_weak_user }}/.aws/credentials -F perm=r -F exe!=/var/ossec/bin/wazuh-syscheckd -k honeytoken
+-a always,exit -F path=/opt/deploy/id_rsa_deploy -F perm=r -F exe!=/var/ossec/bin/wazuh-syscheckd -k honeytoken
