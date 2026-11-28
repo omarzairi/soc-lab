@@ -7,6 +7,8 @@
 #   lab-run <playbook> [options]   lance playbooks/<playbook>
 #   lab-run --adhoc <motif> <cmd>  exécute une commande sur des VMs
 #   lab-run --test                 contrôles qualité (scripts/ci/check.sh)
+#   lab-run --attack <scénarios>   campagne d'attaque (lanceur purple, lot 6/8)
+#   lab-run --report               régénère le registre des tests (L4)
 # =============================================================================
 set -euo pipefail
 
@@ -17,16 +19,24 @@ cd /vagrant/ansible
 # Les VMs démarrées par « lab up --only … » ; « all » = toutes.
 active="$(tr -d '[:space:]' < /vagrant/.lab/active-vms 2>/dev/null || echo all)"
 limit=()
-[[ -n "$active" && "$active" != all ]] && limit=(--limit "$active")
+# « localhost » (le contrôleur lui-même, pour les plays de synthèse comme la
+# preuve d'isolement) reste toujours dans la limite.
+[[ -n "$active" && "$active" != all ]] && limit=(--limit "$active,localhost")
 
 case "${1:-}" in
   --test)
     exec bash /vagrant/scripts/ci/check.sh ;;
+  --attack|--report)
+    # Le lanceur purple vérifie lui-même la preuve d'isolement et
+    # l'instantané préalable avant toute attaque (verrou de sécurité).
+    mode="${1#--}"; shift
+    cd /vagrant
+    exec /opt/lab/venv/bin/python -m purple "$mode" "$@" ;;
   --adhoc)
     [[ $# -ge 3 ]] || { echo "Utilisation : lab-run --adhoc <motif> <commande>" >&2; exit 2; }
     exec ansible "$2" "${limit[@]}" -m ansible.builtin.command -a "$3" ;;
   "")
-    echo "Utilisation : lab-run <playbook> [options] | --adhoc <motif> <cmd> | --test" >&2; exit 2 ;;
+    echo "Utilisation : lab-run <playbook> [options] | --adhoc <motif> <cmd> | --test | --attack <scénarios> | --report" >&2; exit 2 ;;
   *)
     playbook="$1"; shift
     exec ansible-playbook "playbooks/$playbook" "${limit[@]}" "$@" ;;
