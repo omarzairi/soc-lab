@@ -1,0 +1,32 @@
+# =============================================================================
+# Rôle sensor_capture : prépare la carte d'écoute de la sonde (cahier 1.4).
+# Une carte d'écoute doit voir les paquets tels qu'ils circulent :
+#   - mode promiscuité : accepter les trames destinées aux autres machines ;
+#   - délestages matériels désactivés (GRO, LRO, TSO, GSO…) : sinon le noyau
+#     fusionne les paquets en « super-paquets » et Suricata/Zeek voient des
+#     tailles irréalistes et des flux tronqués.
+# Une unité systemd réapplique ces réglages à chaque démarrage, AVANT Suricata
+# et Zeek. La copie effective du trafic est vérifiée par verify/mirroring.yml.
+# =============================================================================
+- name: Installer les outils de capture
+  ansible.builtin.apt:
+    name:
+      - ethtool
+      - tcpdump
+    state: present
+
+- name: Installer l'unité de préparation de la carte d'écoute
+  ansible.builtin.template:
+    src: lab-capture-offload.service.j2
+    dest: /etc/systemd/system/lab-capture-offload.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Relancer la préparation de la carte d'écoute
+
+- name: Activer et lancer l'unité
+  ansible.builtin.systemd_service:
+    name: lab-capture-offload.service
+    enabled: true
+    state: started
+    daemon_reload: true
