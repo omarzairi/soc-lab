@@ -118,3 +118,54 @@ lab_remote() {
       -o StrictHostKeyChecking=accept-new "vagrant@$LAB_CONTROLLER_ADMIN_IP" \
       /opt/lab/bin/lab-run "${quoted[@]}"
 }
+
+# VMs démarrées par « lab up --only » (vide = toutes).
+lab_active_vms() {
+  local value
+  value=$(tr -d '[:space:]' < "$1/.lab/active-vms" 2>/dev/null || true)
+  [[ -z "$value" || "$value" == all ]] && return 0
+  tr ',' ' ' <<< "$value"
+}
+
+# « lab attack » : isolement → preuve d'isolement → instantané → campagne.
+# Le lanceur sur le contrôleur revérifie la preuve et l'instantané lui-même.
+lab_attack() {
+  local repo="$1"; shift
+  echo '== 1/4 Isolement du laboratoire'
+  lab_remote "$repo" isolate.yml || return 1
+  echo "== 2/4 Preuve d'isolement"
+  if ! lab_remote "$repo" verify/isolation.yml; then
+    echo "Isolement non vérifié : aucune attaque n'est lancée."; return 1
+  fi
+  echo '== 3/4 Instantané préalable (pre-attack)'
+  local vms vm
+  vms=$(lab_active_vms "$repo")
+  if [[ -z "$vms" ]]; then
+    lab_vagrant "$repo" snapshot save --force pre-attack || return 1
+  else
+    for vm in $vms; do lab_vagrant "$repo" snapshot save --force "$vm" pre-attack || return 1; done
+  fi
+  mkdir -p "$repo/.lab/snapshots"
+  printf '{\n  "name": "pre-attack",\n  "created": "%s",\n  "vms": "%s"\n}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${vms:-all}" > "$repo/.lab/snapshots/pre-attack.json"
+  echo "== 4/4 Campagne d'attaque"
+  lab_remote "$repo" --attack "$@"
+}
+
+# « lab creds » : identifiants des interfaces web (générés par Ansible).
+# Noms d'utilisateur : voir ansible/inventory/group_vars/all/soc.yml.
+lab_creds() {
+  local secrets="$1/.lab/secrets" suffix='.Aa9' name url user file password
+  while read -r name url user file; do
+    if [[ -f "$secrets/$file" ]]; then password="$(cut -d' ' -f1 < "$secrets/$file")$suffix"
+    else password='(pas encore généré)'; fi
+    printf '%-8s %-28s %-20s %s\n' "$name" "$url" "$user" "$password"
+  done <<'TABLE'
+Splunk https://192.168.20.30:8000 admin splunk_admin
+Grafana https://192.168.20.40:3000 admin grafana_admin
+IRIS https://192.168.20.50 administrator iris_admin
+MISP https://192.168.20.60 admin@soc-lab.local misp_admin
+TABLE
+  [[ -f "$secrets/pki/ca.crt" ]] && printf '\nAC du laboratoire : %s\n' "$secrets/pki/ca.crt"
+  return 0
+}
