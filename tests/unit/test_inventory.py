@@ -81,3 +81,19 @@ def test_inventory_rejects_invalid_config(tmp_path):
     )
     assert result.returncode == 1
     assert "192.168.20.11" in result.stderr
+
+
+def test_inventory_exposes_settings_from_real_config(tmp_path):
+    provider_file = tmp_path / "provider"
+    provider_file.write_text("vmware_desktop")
+    env = {
+        **os.environ,
+        "LAB_CONFIG_DIR": str(REPO / "config"),
+        "LAB_PROVIDER_FILE": str(provider_file),
+    }
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--list"], env=env, capture_output=True, text=True, check=True
+    )
+    variables = json.loads(result.stdout)["all"]["vars"]
+    assert variables["lab_settings"]["response_containment"] == "dry-run"
+    assert variables["lab_versions"]["wazuh"] == "4.14.11"

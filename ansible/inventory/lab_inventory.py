@@ -95,6 +95,7 @@ def build(config_dir: Path, provider: str, profile: str) -> dict:
             "lab_profile": profile,
             "lab_provider": provider,
             "lab_lots": cfg.lots,
+            "lab_settings": cfg.settings,
             "lab_networks": {
                 name: {"cidr": str(net.cidr), "host_ip": net.host_ip}
                 for name, net in cfg.networks.items()

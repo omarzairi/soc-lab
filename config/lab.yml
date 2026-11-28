@@ -48,6 +48,20 @@ lots:
   cti: false          # Lot 9 : renseignement sur la menace (MISP)
 
 # -----------------------------------------------------------------------------
+# Réglages de comportement (lus par les rôles via la variable lab_settings).
+# -----------------------------------------------------------------------------
+settings:
+  # Lot 3.4 (optionnel au cahier) : Wazuh bloque seul l'IP d'un brute force
+  # SSH pendant 180 s. Désactivé par défaut : un blocage automatique couperait
+  # Kali au milieu des scénarios suivants (S4 réutilise SSH).
+  wazuh_active_response: false
+  # Lot 7 : confinement par soc-responder. « dry-run » journalise l'action sans
+  # bloquer ; « enabled » bloque réellement l'attaquant (démonstration).
+  response_containment: dry-run
+  # Durée d'un blocage posé par soc-responder (secondes), levé ensuite seul.
+  response_block_ttl_s: 300
+
+# -----------------------------------------------------------------------------
 # Profils de dimensionnement (vCPU, mémoire en Mo).
 #   lite     : PC de développement de 16 Go ; le socle complet tient en ~10 Go.
 #   standard : hôte de 32 Go ; socle + une extension à la fois.
@@ -141,19 +155,19 @@ vms:
   decoy:
     box: ubuntu
     lot: deception
-    groups: [monitored_hosts, wazuh_agents, forwarders, decoys]
+    groups: [monitored_hosts, wazuh_agents, forwarders, decoys, docker_hosts]
     nics: { admin: 192.168.99.121, socmgmt: 192.168.20.21, monitored: 192.168.10.30 }
 
   soar:
     box: ubuntu
     lot: response
-    groups: [soar]
+    groups: [soar, docker_hosts]
     nics: { admin: 192.168.99.150, socmgmt: 192.168.20.50 }
 
   misp:
     box: ubuntu
     lot: cti
-    groups: [misp]
+    groups: [misp, docker_hosts]
     nics: { admin: 192.168.99.160, socmgmt: 192.168.20.60 }
 
   controller:
@@ -184,13 +198,22 @@ flows:
   - { id: analyst-splunk, from: host, to: splunk, proto: tcp, ports: [8000], net: socmgmt, lot: siem }
   - { id: analyst-grafana, from: host, to: grafana, proto: tcp, ports: [3000], net: socmgmt, lot: dashboards }
   - { id: monitored-services, from: kali, to: target, proto: any, ports: any, net: monitored, lot: platform }
+  # Rappels de l'attaque vers Kali (shell inversé T1059.004, transfert d'outil
+  # T1105) : la cible compromise se connecte à l'attaquant, sur le seul réseau
+  # surveillé, pour que la sonde voie aussi ce trafic.
+  - { id: attacker-callbacks, from: target, to: kali, proto: tcp, ports: [4444, 8080], net: monitored, lot: platform }
 
   # --- Ajouts : validation de la détection (lot 6 automatisé) ---
   - { id: runner-splunk-api, from: controller, to: splunk, proto: tcp, ports: [8089], net: socmgmt, lot: siem }
 
   # --- Ajouts : extensions ---
   - { id: honeypot, from: kali, to: decoy, proto: tcp, ports: [22, 23], net: monitored, lot: deception }
-  - { id: soar-webhook, from: splunk, to: soar, proto: tcp, ports: [443], net: socmgmt, lot: response }
+  # Mouvement latéral simulé (T1021.004) : depuis la cible compromise vers le leurre.
+  - { id: lateral-decoy, from: target, to: decoy, proto: tcp, ports: [22], net: monitored, lot: deception }
+  # soc-responder écoute sur 8443 : le port 443 de « soar » est celui de DFIR-IRIS.
+  - { id: soar-webhook, from: splunk, to: soar, proto: tcp, ports: [8443], net: socmgmt, lot: response }
+  # Le lanceur purple règle le mode de confinement de soc-responder par scénario.
+  - { id: runner-responder, from: controller, to: soar, proto: tcp, ports: [8443], net: socmgmt, lot: response }
   - { id: soar-splunk-api, from: soar, to: splunk, proto: tcp, ports: [8089], net: socmgmt, lot: response }
   - { id: soar-wazuh-api, from: soar, to: wazuh, proto: tcp, ports: [55000], net: socmgmt, lot: response }
   - { id: analyst-iris, from: host, to: soar, proto: tcp, ports: [443], net: socmgmt, lot: response }
