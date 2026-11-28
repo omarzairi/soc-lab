@@ -189,7 +189,7 @@
   <rule id="100112" level="10">
     <if_sid>80700</if_sid>
     <field name="audit.key">^exec_tools$</field>
-    <!-- Arguments tels qu'enregistrés par auditd : a0="wget" … a2="/tmp/…" -->
+    <!-- Arguments tels qu'enregistrés par auditd (X3) : a0="wget" a1="-q" a2="-O" a3="/tmp/…" -->
     <regex type="pcre2">(?i)a0="(wget|curl)".*"(/tmp|/dev/shm|/var/tmp)/</regex>
     <description>Outil téléchargé vers un dossier temporaire par $(audit.exe)</description>
     <mitre>
