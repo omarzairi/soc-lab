@@ -37,10 +37,21 @@ Machines virtuelles :
   snapshot <nom>         instantané de toutes les VMs
   restore <nom>          restaure un instantané
 
-Ansible (exécuté sur le contrôleur) :
+Ansible (exécuté sur le contrôleur, par le réseau d'administration) :
+  provision [--tags lot,...]   (re)configure tout ou partie du laboratoire
+  verify [isolation|<lot>]     vérifications automatiques (preuve d'isolement)
+  isolate | connect            coupe / rétablit le NAT de toutes les VMs
   run <playbook> [options ansible-playbook]
   run --adhoc <motif> <commande>
   test                   lint + tests unitaires sur le contrôleur
+
+Attaques et rapports (cahier § 4.7 : isolement vérifié + instantané d'abord) :
+  attack <scénario...|all> [--containment enabled|dry-run]
+  report                 régénère le registre des tests et la couche ATT&CK
+
+Accès :
+  creds                  adresses et identifiants des interfaces web
+  trust                  fait confiance à l'AC du laboratoire (navigateur)
 
 Options : --artifacts <fichier.tsv>  (par défaut config\artifacts.tsv)
 '@
@@ -51,6 +62,8 @@ $ArtifactsPath = Join-Path $RepoRoot 'config\artifacts.tsv'
 $SizeProfile = $null
 $Only = @()
 $AllowC = $false
+$Tags = $null
+$Containment = $null
 $positional = New-Object System.Collections.Generic.List[string]
 if ($Rest) {
     for ($i = 0; $i -lt $Rest.Count; $i++) {
@@ -59,6 +72,8 @@ if ($Rest) {
             '--profile' { $SizeProfile = $Rest[$i + 1]; $i++ }
             '--only' { $Only = $Rest[$i + 1] -split ','; $i++ }
             '--allow-c' { $AllowC = $true }
+            '--tags' { $Tags = $Rest[$i + 1]; $i++ }
+            '--containment' { $Containment = $Rest[$i + 1]; $i++ }
             default { $positional.Add($Rest[$i]) }
         }
     }
@@ -118,6 +133,26 @@ switch ($Command) {
         exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments $positional.ToArray())
     }
     'test' { exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('--test')) }
+    'provision' {
+        $playbookArgs = @('site.yml')
+        if ($Tags) { $playbookArgs += @('--tags', $Tags) }
+        exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments $playbookArgs)
+    }
+    'verify' {
+        $playbook = if ($first) { "verify/$first.yml" } else { 'verify.yml' }
+        exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @($playbook))
+    }
+    'isolate' { exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('isolate.yml')) }
+    'connect' { exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('connect.yml')) }
+    'attack' {
+        if (-not $first) { Show-Usage; exit 2 }
+        $attackArgs = $positional.ToArray()
+        if ($Containment) { $attackArgs += @('--containment', $Containment) }
+        exit (Invoke-LabAttack -RepoRoot $RepoRoot -Arguments $attackArgs)
+    }
+    'report' { exit (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('--report')) }
+    'creds' { Show-LabCredential -RepoRoot $RepoRoot }
+    'trust' { exit (Install-LabTrust -RepoRoot $RepoRoot) }
     default { Show-Usage; if ($Command) { exit 2 } }
 }
 exit 0

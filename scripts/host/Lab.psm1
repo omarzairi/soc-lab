@@ -257,5 +257,92 @@ function Invoke-LabRemote {
     return $LASTEXITCODE
 }
 
+function Get-LabActiveVm([string]$RepoRoot) {
+    <# VMs démarrées par « lab up --only » ; tableau vide = toutes. #>
+    $file = Join-Path (Get-LabStateDir $RepoRoot) 'active-vms'
+    if (-not (Test-Path $file)) { return @() }
+    $value = (Get-Content $file -Raw).Trim()
+    if (-not $value -or $value -eq 'all') { return @() }
+    return @($value -split ',')
+}
+
+function Invoke-LabAttack {
+    <#
+    « lab attack » : enchaînement de sécurité du cahier (§ 4.7), sans raccourci :
+      1. isolement de toutes les VMs (idempotent) ;
+      2. preuve d'isolement (échoue si une VM ne répond pas ou sort encore) ;
+      3. instantané « pre-attack » de toutes les VMs, puis marqueur daté ;
+      4. campagne sur le contrôleur (le lanceur revérifie 2 et 3 lui-même).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Arguments)
+    Write-Host '== 1/4 Isolement du laboratoire'
+    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('isolate.yml')) -ne 0) { return 1 }
+    Write-Host "== 2/4 Preuve d'isolement"
+    if ((Invoke-LabRemote -RepoRoot $RepoRoot -Arguments @('verify/isolation.yml')) -ne 0) {
+        Write-Host "Isolement non vérifié : aucune attaque n'est lancée."
+        return 1
+    }
+    Write-Host '== 3/4 Instantané préalable (pre-attack)'
+    $vms = Get-LabActiveVm $RepoRoot
+    if ($vms.Count -eq 0) {
+        if ((Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('snapshot', 'save', '--force', 'pre-attack')) -ne 0) { return 1 }
+    } else {
+        foreach ($vm in $vms) {
+            if ((Invoke-LabVagrant -RepoRoot $RepoRoot -Arguments @('snapshot', 'save', '--force', $vm, 'pre-attack')) -ne 0) { return 1 }
+        }
+    }
+    $snapDir = Join-Path (Get-LabStateDir $RepoRoot) 'snapshots'
+    New-Item -ItemType Directory -Force -Path $snapDir | Out-Null
+    $marker = [ordered]@{
+        name    = 'pre-attack'
+        created = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        vms     = if ($vms.Count -eq 0) { @('all') } else { $vms }
+    }
+    # Sans BOM : le marqueur est lu par Python sur le contrôleur.
+    [IO.File]::WriteAllText((Join-Path $snapDir 'pre-attack.json'), ($marker | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    Write-Host '== 4/4 Campagne d''attaque'
+    return (Invoke-LabRemote -RepoRoot $RepoRoot -Arguments (@('--attack') + $Arguments))
+}
+
+function Show-LabCredential {
+    <#
+    « lab creds » : adresses et identifiants des interfaces web, lus dans
+    .lab\secrets (générés par Ansible). Les noms d'utilisateur correspondent à
+    ansible/inventory/group_vars/all/soc.yml.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    $secrets = Join-Path (Get-LabStateDir $RepoRoot) 'secrets'
+    $suffix = '.Aa9'   # lab_password_suffix (group_vars/all/secrets.yml)
+    $services = @(
+        @{ Name = 'Splunk';  Url = 'https://192.168.20.30:8000'; User = 'admin';               Secret = 'splunk_admin' },
+        @{ Name = 'Grafana'; Url = 'https://192.168.20.40:3000'; User = 'admin';               Secret = 'grafana_admin' },
+        @{ Name = 'IRIS';    Url = 'https://192.168.20.50';      User = 'administrator';       Secret = 'iris_admin' },
+        @{ Name = 'MISP';    Url = 'https://192.168.20.60';      User = 'admin@soc-lab.local'; Secret = 'misp_admin' }
+    )
+    foreach ($s in $services) {
+        $file = Join-Path $secrets $s.Secret
+        $password = if (Test-Path $file) { (Get-Content $file -Raw).Trim().Split(' ')[0] + $suffix } else { '(pas encore généré)' }
+        Write-Host ('{0,-8} {1,-28} {2,-20} {3}' -f $s.Name, $s.Url, $s.User, $password)
+    }
+    $ca = Join-Path $secrets 'pki\ca.crt'
+    if (Test-Path $ca) { Write-Host "`nAC du laboratoire : $ca (« lab trust » l'ajoute au navigateur)" }
+}
+
+function Install-LabTrust {
+    <# « lab trust » : fait confiance à l'AC du labo pour l'utilisateur courant (pas d'admin). #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    $ca = Join-Path (Get-LabStateDir $RepoRoot) 'secrets\pki\ca.crt'
+    if (-not (Test-Path $ca)) { Write-Host "AC introuvable : provisionner d'abord le laboratoire (lab up)."; return 1 }
+    if ($PSCmdlet.ShouldProcess($ca, 'ajouter aux autorités racines de l''utilisateur')) {
+        Import-Certificate -FilePath $ca -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+        Write-Host 'AC du laboratoire ajoutée (magasin de l''utilisateur courant).'
+    }
+    return 0
+}
+
 Export-ModuleMember -Function Set-LabDefaultEnvironment, Test-LabPrerequisite, Initialize-LabState,
-    Invoke-LabInit, Invoke-LabVagrant, Invoke-LabUp, Invoke-LabRemote, Get-LabProvider
+    Invoke-LabInit, Invoke-LabVagrant, Invoke-LabUp, Invoke-LabRemote, Get-LabProvider,
+    Get-LabActiveVm, Invoke-LabAttack, Show-LabCredential, Install-LabTrust

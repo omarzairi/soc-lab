@@ -18,6 +18,11 @@ soc_iris_url: "https://soar.socmgmt"
 soc_responder_url: "https://soar.socmgmt:8443"
 soc_misp_url: "https://misp.socmgmt"
 
+# Comptes administrateurs des interfaces web (mots de passe : secrets.yml).
+# Repris tels quels par « lab creds » (scripts/host/Lab.psm1, lab-core.sh).
+soc_iris_admin_user: administrator
+soc_misp_admin_email: admin@soc-lab.local
+
 # --- Splunk : index (lot 4.1 + extensions) ----------------------------------
 soc_indexes:
   - { name: nids_suricata, description: "Alertes et métadonnées Suricata (eve.json)" }
