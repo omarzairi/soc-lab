@@ -100,12 +100,23 @@
              ) else []) }}
       loop: "{{ isolation_hosts | default({}) | dict2items }}"
 
+    # « lab attack » limite la vérification aux VMs réellement démarrées. Une
+    # VM démarrée mais absente de l'inventaire (lot désactivé après sa
+    # création) ne serait ni isolée ni contrôlée : la preuve est refusée.
+    - name: Repérer les machines demandées mais inconnues de l'inventaire
+      ansible.builtin.set_fact:
+        isolation_unknown: >-
+          {{ (ansible_limit | default('')).split(',') | map('trim')
+             | reject('in', ['', 'all', 'localhost'] + groups['all'] + (groups | list)) | list }}
+
     - name: Composer la preuve
       ansible.builtin.set_fact:
         isolation_report:
-          verified: "{{ (isolation_hosts | default({}) | length > 0) and (isolation_failed | default([]) | length == 0) }}"
+          verified: >-
+            {{ (isolation_hosts | default({}) | length > 0)
+               and (isolation_failed | default([]) | length == 0) and (isolation_unknown | length == 0) }}
           timestamp: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
-          failed: "{{ isolation_failed | default([]) }}"
+          failed: "{{ isolation_failed | default([]) + isolation_unknown }}"
           hosts: "{{ isolation_hosts | default({}) }}"
 
     - name: Créer le dossier des preuves

@@ -127,27 +127,43 @@ lab_active_vms() {
   tr ',' ' ' <<< "$value"
 }
 
-# « lab attack » : isolement → preuve d'isolement → instantané → campagne.
-# Le lanceur sur le contrôleur revérifie la preuve et l'instantané lui-même.
+# VMs réellement démarrées selon Vagrant, séparées par des virgules.
+lab_running_vms() {
+  lab_vagrant "$1" status --machine-readable     | awk -F, '$3 == "state" && $4 == "running" { print $2 }' | paste -sd, -
+}
+
+# « lab attack » : isolement → instantané → preuve d'isolement → campagne.
+# Le périmètre est l'ensemble des VMs RÉELLEMENT démarrées (et non la
+# dernière liste « lab up --only ») : une VM démarrée hors de la liste ne
+# serait sinon ni isolée ni vérifiée. La preuve est faite après l'instantané,
+# pour être fraîche quand la campagne démarre. Le lanceur sur le contrôleur
+# revérifie la preuve avant chaque scénario.
 lab_attack() {
   local repo="$1"; shift
-  echo '== 1/4 Isolement du laboratoire'
+  local vms vm list=() vm_list=()
+  vms=$(lab_running_vms "$repo")
+  [[ -n "$vms" ]] || { echo "Aucune VM démarrée : aucune attaque n'est lancée."; return 1; }
+  echo "$vms" > "$repo/.lab/active-vms"
+  IFS=, read -ra vm_list <<< "$vms"
+  echo "== 1/4 Isolement du laboratoire ($vms)"
   lab_remote "$repo" isolate.yml || return 1
-  echo "== 2/4 Preuve d'isolement"
+  echo '== 2/4 Instantané préalable (pre-attack)'
+  for vm in "${vm_list[@]}"; do
+    lab_vagrant "$repo" snapshot save --force "$vm" pre-attack || return 1
+    list+=("\"$vm\"")
+  done
+  mkdir -p "$repo/.lab/snapshots"
+  local joined; joined=$(IFS=,; echo "${list[*]}")
+  printf '{
+  "name": "pre-attack",
+  "created": "%s",
+  "vms": [%s]
+}
+'     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${joined//,/, }" > "$repo/.lab/snapshots/pre-attack.json"
+  echo "== 3/4 Preuve d'isolement"
   if ! lab_remote "$repo" verify/isolation.yml; then
     echo "Isolement non vérifié : aucune attaque n'est lancée."; return 1
   fi
-  echo '== 3/4 Instantané préalable (pre-attack)'
-  local vms vm
-  vms=$(lab_active_vms "$repo")
-  if [[ -z "$vms" ]]; then
-    lab_vagrant "$repo" snapshot save --force pre-attack || return 1
-  else
-    for vm in $vms; do lab_vagrant "$repo" snapshot save --force "$vm" pre-attack || return 1; done
-  fi
-  mkdir -p "$repo/.lab/snapshots"
-  printf '{\n  "name": "pre-attack",\n  "created": "%s",\n  "vms": "%s"\n}\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${vms:-all}" > "$repo/.lab/snapshots/pre-attack.json"
   echo "== 4/4 Campagne d'attaque"
   lab_remote "$repo" --attack "$@"
 }

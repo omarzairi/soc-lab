@@ -19,6 +19,7 @@ step "shellcheck";                 git ls-files -z '*.sh' 'scripts/controller/la
 step "Tests des scripts hôte (Bash)"
 bash scripts/host/test-store.sh
 bash scripts/host/test-init.sh
+bash scripts/host/test-attack.sh
 if [[ -d tests ]]; then
   step "pytest";                   pytest -q
 fi
