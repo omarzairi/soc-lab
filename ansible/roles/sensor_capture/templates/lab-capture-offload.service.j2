@@ -1,0 +1,22 @@
+# Géré par Ansible (rôle sensor_capture) : ne pas modifier à la main.
+[Unit]
+Description=Préparation de la carte d'écoute capture0 (promiscuité, délestages coupés)
+# Attend que la carte existe (renommée par le rôle lab_network).
+BindsTo=sys-subsystem-net-devices-capture0.device
+After=sys-subsystem-net-devices-capture0.device network-online.target
+Wants=network-online.target
+# Doit être prête avant les moteurs de détection.
+Before=suricata.service zeek.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/ip link set dev capture0 promisc on up
+# Une ligne par délestage : si le pilote n'en gère pas un (préfixe « - »),
+# cela ne doit pas empêcher de couper les autres.
+{% for feature in ['gro', 'lro', 'tso', 'gso', 'sg', 'rx', 'tx', 'rxvlan', 'txvlan'] %}
+ExecStart=-/usr/sbin/ethtool -K capture0 {{ feature }} off
+{% endfor %}
+
+[Install]
+WantedBy=multi-user.target
