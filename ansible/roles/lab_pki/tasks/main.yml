@@ -1,0 +1,168 @@
+# =============================================================================
+# Rôle lab_pki : TLS partout grâce à une AC propre au laboratoire.
+# Principe (modèle « petite AC » de la collection community.crypto) :
+#   1. l'AC est créée une fois sur le contrôleur ;
+#   2. chaque machine génère SA clé privée localement ;
+#   3. le contrôleur signe la demande de certificat de la machine ;
+#   4. l'AC est ajoutée au magasin de confiance système de chaque machine.
+# Les services (Splunk, Grafana, Wazuh, IRIS, MISP, soc-responder) utilisent
+# les fichiers de /etc/lab/pki ; les clients vérifient avec l'AC.
+# =============================================================================
+- name: Créer l'autorité de certification (une fois, sur le contrôleur)
+  delegate_to: localhost
+  become: false
+  run_once: true
+  block:
+    - name: Créer le dossier de l'AC (hors Git)
+      ansible.builtin.file:
+        path: "{{ lab_pki_ca_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Générer la clé privée de l'AC
+      community.crypto.openssl_privatekey:
+        path: "{{ lab_pki_ca_dir }}/ca.key"
+        type: RSA
+        size: "{{ lab_pki_ca_key_size }}"
+        mode: "0600"
+
+    - name: Préparer la demande de certificat de l'AC
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ lab_pki_ca_dir }}/ca.key"
+        common_name: "{{ lab_pki_ca_common_name }}"
+        organization_name: ENICarthage - projet SOC
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+          - "pathlen:0"   # l'AC ne signe que des certificats finaux
+        basic_constraints_critical: true
+        key_usage:
+          - keyCertSign
+          - cRLSign
+        key_usage_critical: true
+      register: lab_pki_ca_csr
+      changed_when: false   # demande recalculée à chaque passage, sans effet
+
+    - name: Autosigner le certificat de l'AC
+      community.crypto.x509_certificate:
+        path: "{{ lab_pki_ca_dir }}/ca.crt"
+        csr_content: "{{ lab_pki_ca_csr.csr }}"
+        privatekey_path: "{{ lab_pki_ca_dir }}/ca.key"
+        provider: selfsigned
+        selfsigned_not_after: "{{ lab_pki_ca_not_after }}"
+        mode: "0644"
+
+- name: Créer le groupe des services autorisés à lire les clés (GID fixe)
+  ansible.builtin.group:
+    name: "{{ lab_pki_group }}"
+    gid: "{{ lab_pki_gid }}"
+    system: true
+
+- name: Créer le dossier des certificats
+  ansible.builtin.file:
+    path: "{{ lab_pki_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Installer le certificat de l'AC
+  ansible.builtin.copy:
+    src: "{{ lab_pki_ca_dir }}/ca.crt"
+    dest: "{{ lab_pki_ca_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Faire confiance à l'AC dans tout le système (curl, Python, apt…)
+  ansible.builtin.copy:
+    src: "{{ lab_pki_ca_dir }}/ca.crt"
+    dest: /usr/local/share/ca-certificates/lab-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Mettre à jour le magasin de certificats
+
+- name: Générer la clé privée de la machine (sur la machine elle-même)
+  community.crypto.openssl_privatekey:
+    path: "{{ lab_pki_host_key }}"
+    type: RSA
+    size: "{{ lab_pki_host_key_size }}"
+    owner: root
+    group: "{{ lab_pki_group }}"
+    mode: "0640"
+
+- name: Calculer les noms couverts par le certificat
+  ansible.builtin.set_fact:
+    lab_pki_sans: >-
+      {{ ['DNS:' ~ inventory_hostname]
+         + (lab_nics.keys() | map('regex_replace', '^', 'DNS:' ~ inventory_hostname ~ '.') | list)
+         + (lab_nics.values() | map('regex_replace', '^', 'IP:') | list) }}
+
+- name: Préparer la demande de certificat de la machine
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ lab_pki_host_key }}"
+    common_name: "{{ inventory_hostname }}.socmgmt"
+    subject_alt_name: "{{ lab_pki_sans }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    extended_key_usage:
+      - serverAuth
+      - clientAuth   # TLS mutuel (forwarders Splunk → indexeur)
+  register: lab_pki_csr
+  changed_when: false
+
+- name: Lire le certificat actuel (pour ne le resigner que si nécessaire)
+  ansible.builtin.slurp:
+    src: "{{ lab_pki_host_cert }}"
+  register: lab_pki_current
+  failed_when: false
+
+- name: Signer le certificat avec l'AC (sur le contrôleur)
+  community.crypto.x509_certificate_pipe:
+    content: "{{ (lab_pki_current.content | b64decode) if lab_pki_current.content is defined else omit }}"
+    csr_content: "{{ lab_pki_csr.csr }}"
+    provider: ownca
+    ownca_path: "{{ lab_pki_ca_dir }}/ca.crt"
+    ownca_privatekey_path: "{{ lab_pki_ca_dir }}/ca.key"
+    ownca_not_after: "{{ lab_pki_host_not_after }}"
+  delegate_to: localhost
+  become: false
+  register: lab_pki_cert
+
+- name: Installer le certificat de la machine
+  ansible.builtin.copy:
+    content: "{{ lab_pki_cert.certificate }}"
+    dest: "{{ lab_pki_host_cert }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Installer la chaîne complète (certificat + AC) pour nginx et Grafana
+  ansible.builtin.copy:
+    content: |
+      {{ lab_pki_cert.certificate | trim }}
+      {{ lookup('ansible.builtin.file', lab_pki_ca_dir ~ '/ca.crt') | trim }}
+    dest: "{{ lab_pki_host_fullchain }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Lire la clé privée (pour le fichier combiné de Splunk)
+  ansible.builtin.slurp:
+    src: "{{ lab_pki_host_key }}"
+  register: lab_pki_key
+  no_log: true
+
+- name: Composer le fichier combiné de Splunk (certificat, clé, AC)
+  ansible.builtin.copy:
+    content: |
+      {{ lab_pki_cert.certificate | trim }}
+      {{ lab_pki_key.content | b64decode | trim }}
+      {{ lookup('ansible.builtin.file', lab_pki_ca_dir ~ '/ca.crt') | trim }}
+    dest: "{{ lab_pki_host_pem }}"
+    owner: root
+    group: "{{ lab_pki_group }}"
+    mode: "0640"
+  no_log: true
