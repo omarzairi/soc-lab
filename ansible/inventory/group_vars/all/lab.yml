@@ -1,0 +1,24 @@
+# =============================================================================
+# Variables communes à toutes les machines : chemins du laboratoire.
+# Les données calculées depuis config/lab.yml (adresses, règles de pare-feu,
+# lots actifs, versions) sont fournies par l'inventaire dynamique :
+#   lab_nics, lab_firewall_rules, lab_segment_macs (par machine)
+#   lab_ips, lab_lots, lab_networks, lab_hosts_entries, lab_artifacts,
+#   lab_versions, lab_profile, lab_provider (pour tout le laboratoire)
+# Voir docs/fr/contrats.md pour la liste complète des noms partagés.
+# =============================================================================
+
+# Dépôt monté sur le contrôleur (Ansible lit les fichiers à copier ici).
+lab_repo_dir: /vagrant
+# État local, jamais versionné (.gitignore) : clé SSH, secrets générés.
+lab_state_dir: "{{ lab_repo_dir }}/.lab"
+lab_secrets_dir: "{{ lab_state_dir }}/secrets"
+# Magasin d'artefacts (paquets Splunk), monté en lecture seule sur le contrôleur.
+lab_store_dir: /lab-store
+# Rapports générés (registre des tests, preuves d'isolement, couche ATT&CK).
+lab_reports_dir: "{{ lab_repo_dir }}/reports"
+# Contenu de détection versionné (règles, scripts, applications Splunk).
+lab_detections_dir: "{{ lab_repo_dir }}/detections"
+
+# Dossier de configuration propre au laboratoire sur chaque VM.
+lab_etc_dir: /etc/lab
