@@ -1,0 +1,55 @@
+# =============================================================================
+# Rôle honeytokens (lot 9) : faux identifiants posés sur la cible.
+# Aucun utilisateur ni service légitime n'a de raison de les lire : toute
+# lecture est donc une alerte quasi certaine (règle Wazuh 100105, niveau 13).
+# Ils forment aussi un « fil d'Ariane » : les identifiants mènent au leurre
+# (backup01 = 192.168.10.30), où Cowrie accepte la connexion et enregistre
+# tout ce que fait l'attaquant (mouvement latéral T1021.004).
+# Si la valeur AKIALABHONEYTKN00001 traverse le réseau (téléchargement du
+# fichier .env après l'exploitation de DVWA), Suricata la repère (SID 1000009).
+# =============================================================================
+- name: Créer les dossiers des jetons pièges
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /var/www/html/backup, owner: www-data, mode: "0755" }
+    - { path: "/home/{{ soc_weak_user }}/.aws", owner: "{{ soc_weak_user }}", mode: "0700" }
+    - { path: /opt/deploy, owner: root, mode: "0755" }
+
+- name: Déposer le faux fichier .env (servi par Apache, appât après S3)
+  ansible.builtin.template:
+    src: env.j2
+    dest: /var/www/html/backup/.env
+    owner: www-data
+    group: www-data
+    mode: "0644"
+
+- name: Déposer les faux identifiants cloud du compte webadmin
+  ansible.builtin.template:
+    src: aws-credentials.j2
+    dest: "/home/{{ soc_weak_user }}/.aws/credentials"
+    owner: "{{ soc_weak_user }}"
+    group: "{{ soc_weak_user }}"
+    mode: "0600"
+
+- name: Générer une fausse clé de déploiement (clé réelle qui n'ouvre rien)
+  community.crypto.openssh_keypair:
+    path: /opt/deploy/id_rsa_deploy
+    type: ed25519
+    comment: "{{ soc_honeytokens.deploy_key_comment }}"
+    owner: root
+    group: root
+    mode: "0644"   # lisible exprès : un attaquant doit pouvoir la « trouver »
+
+- name: Surveiller la lecture des jetons pièges (auditd, clé honeytoken)
+  ansible.builtin.template:
+    src: 60-lab-honeytokens.rules.j2
+    dest: /etc/audit/rules.d/60-lab-honeytokens.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Charger les règles d'audit des jetons
