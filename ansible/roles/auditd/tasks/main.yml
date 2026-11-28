@@ -1,0 +1,40 @@
+# =============================================================================
+# Rôle auditd : audit du noyau Linux sur les machines surveillées.
+# Les journaux classiques ne disent pas QUI a lu /etc/shadow ou posé un bit
+# setuid : l'audit du noyau, si. Chaque règle porte une clé (-k) que les
+# règles Wazuh 100105 à 100112 transforment en alertes (contrat § 9.3).
+# Fichier unique /etc/audit/rules.d/50-lab.rules, chargé par augenrules.
+# =============================================================================
+- name: Installer auditd
+  ansible.builtin.apt:
+    name:
+      - auditd
+      - audispd-plugins
+    state: present
+
+- name: Repérer les outils réseau présents (règles exec_tools)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ auditd_exec_tools + auditd_shells }}"
+  register: auditd_binaries
+
+- name: Repérer les dossiers de clés SSH présents
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ auditd_ssh_dirs }}"
+  register: auditd_ssh_stats
+
+- name: Installer les règles d'audit du laboratoire
+  ansible.builtin.template:
+    src: 50-lab.rules.j2
+    dest: /etc/audit/rules.d/50-lab.rules
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Charger les règles d'audit
+
+- name: Démarrer auditd au démarrage
+  ansible.builtin.systemd_service:
+    name: auditd
+    state: started
+    enabled: true

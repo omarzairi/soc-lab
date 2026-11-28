@@ -1,0 +1,18 @@
+# Outils réseau et de téléchargement dont l'exécution est journalisée (clé
+# exec_tools). Seuls ceux présents sur la machine sont surveillés : une règle
+# sur un exécutable absent empêcherait le chargement des règles.
+auditd_exec_tools:
+  - /usr/bin/wget
+  - /usr/bin/curl
+  - /usr/bin/nc.openbsd
+  - /usr/bin/nc.traditional
+  - /usr/bin/ncat
+  - /usr/bin/socat
+# Interpréteurs dont les connexions IPv4 sortantes signalent un shell inversé.
+auditd_shells:
+  - /usr/bin/bash
+  - /usr/bin/dash
+# Dossiers de clés SSH surveillés (persistance par authorized_keys).
+auditd_ssh_dirs:
+  - /root/.ssh
+  - "/home/{{ soc_weak_user }}/.ssh"
