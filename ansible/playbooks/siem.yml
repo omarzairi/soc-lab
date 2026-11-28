@@ -1,0 +1,14 @@
+# Lot 4 : centralisation dans Splunk.
+- name: Splunk Enterprise (indexeur et tête de recherche)
+  hosts: splunk
+  become: true
+  tags: [siem, splunk]
+  roles:
+    - splunk
+
+- name: Universal Forwarders (sonde, manager Wazuh, leurre)
+  hosts: forwarders
+  become: true
+  tags: [siem, splunk_uf]
+  roles:
+    - splunk_uf

@@ -1,0 +1,7 @@
+# Serveur cible du cahier : Apache + DVWA, OpenSSH, compte faible.
+- name: Serveur cible (services exposés aux scénarios S1 à S5)
+  hosts: target
+  become: true
+  tags: [target]
+  roles:
+    - target_web

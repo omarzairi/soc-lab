@@ -1,0 +1,7 @@
+# Lot 8 : outillage du lanceur de scénarios sur le contrôleur.
+- name: Lanceur purple team (scénarios, mesures, rapports)
+  hosts: controller
+  become: true
+  tags: [purple]
+  roles:
+    - controller

@@ -1,0 +1,15 @@
+# Lot 9 : renseignement sur la menace (n'existe que si lots.cti est vrai).
+- name: Plateforme MISP (événements, flux, clé d'API)
+  hosts: misp
+  become: true
+  tags: [cti, misp]
+  roles:
+    - misp
+
+- name: Exports MISP vers Suricata, Zeek et Splunk
+  hosts: sensors:splunk
+  become: true
+  tags: [cti, misp_export]
+  roles:
+    - role: misp_export
+      when: lab_lots.cti | default(false)

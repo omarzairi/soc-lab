@@ -1,0 +1,8 @@
+# Lot 7 : réponse automatisée (n'existe que si lots.response est vrai).
+- name: Gestion de cas DFIR-IRIS et service soc-responder
+  hosts: soar
+  become: true
+  tags: [response]
+  roles:
+    - iris
+    - soc_responder

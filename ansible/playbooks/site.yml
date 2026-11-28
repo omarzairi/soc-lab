@@ -1,0 +1,29 @@
+# =============================================================================
+# site.yml : déploiement COMPLET du laboratoire, dans l'ordre des dépendances.
+# Chaque playbook importé correspond à un lot et peut être relancé seul
+# (« lab provision --tags <lot> » ou « lab run <lot>.yml »).
+# Les plays d'extension ne touchent que les groupes des machines de leur lot :
+# un lot désactivé dans config/lab.yml n'a pas de machine, son play est ignoré.
+# =============================================================================
+- name: Lot 1 - plateforme (réseaux, heure, pare-feu, ICP)
+  ansible.builtin.import_playbook: platform.yml
+- name: Lot 6 - serveur cible (Apache, DVWA, SSH)
+  ansible.builtin.import_playbook: target.yml
+- name: Lot 6 - poste attaquant Kali
+  ansible.builtin.import_playbook: kali.yml
+- name: Lot 3 - détection hôte (Wazuh, auditd)
+  ansible.builtin.import_playbook: hids.yml
+- name: Lot 2 - détection réseau (Suricata, Zeek)
+  ansible.builtin.import_playbook: nids.yml
+- name: Lot 4 - SIEM (Splunk, forwarders)
+  ansible.builtin.import_playbook: siem.yml
+- name: Lot 5 - tableaux de bord (Grafana)
+  ansible.builtin.import_playbook: dashboards.yml
+- name: Lot 7 - réponse automatisée (DFIR-IRIS, soc-responder)
+  ansible.builtin.import_playbook: response.yml
+- name: Lot 9 - leurres (Cowrie, jetons pièges)
+  ansible.builtin.import_playbook: deception.yml
+- name: Lot 9 - renseignement sur la menace (MISP)
+  ansible.builtin.import_playbook: cti.yml
+- name: Lot 8 - validation continue (lanceur purple)
+  ansible.builtin.import_playbook: purple.yml

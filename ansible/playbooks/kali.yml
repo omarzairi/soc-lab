@@ -1,0 +1,7 @@
+# Poste attaquant : outils des scénarios, utilisés UNIQUEMENT dans le labo isolé.
+- name: Poste attaquant Kali
+  hosts: attackers
+  become: true
+  tags: [kali]
+  roles:
+    - kali
