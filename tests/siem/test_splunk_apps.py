@@ -105,6 +105,15 @@ def test_single_quoted_fields_only_in_eval_and_where():
                 assert "'" not in segment, (name, segment.strip())
 
 
+def test_risk_chain_needs_two_techniques_not_one_multi_tactic_detection():
+    # Une technique peut relever de plusieurs tactiques (T1078 de 100101 en a
+    # quatre) : à elle seule, elle franchirait « au moins 2 tactiques ».
+    search = searches()["SOC-COR-02 Score de risque"].split("search = ", 1)[1]
+    assert "dc(technique_id) as technique_count" in search
+    where = re.search(r"\| where ([^|]+)", search).group(1).replace(" ", "")
+    assert "technique_count>=2" in where and "tactics>=2" in where
+
+
 def test_risk_feed_keeps_host_only_detections():
     # auditd, useradd, FIM : aucune adresse dans data.srcip, donc src nul.
     # Comme SOC-ALR-06 à 08, l'alimentation du risque se rabat sur l'agent
