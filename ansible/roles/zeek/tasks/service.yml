@@ -1,0 +1,7 @@
+# Démarrage = « zeekctl deploy » (vérification, installation, lancement).
+- name: Activer et démarrer Zeek
+  ansible.builtin.systemd_service:
+    name: zeek.service
+    enabled: true
+    state: started
+    daemon_reload: true

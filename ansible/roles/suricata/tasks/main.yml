@@ -1,0 +1,16 @@
+# =============================================================================
+# Rôle suricata : NIDS à signatures de la sonde (cahier, lot 2.1 à 2.3).
+# Ordre imposé : paquet -> configuration validée -> règles ET Open -> services.
+# Documentation : docs/fr/composants/suricata.md.
+# =============================================================================
+- name: Installer Suricata depuis le PPA de l'OISF
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configurer Suricata (fichiers validés par suricata -T)
+  ansible.builtin.import_tasks: config.yml
+
+- name: Télécharger le jeu de règles ET Open à la première installation
+  ansible.builtin.import_tasks: rules.yml
+
+- name: Activer Suricata et la mise à jour planifiée des règles
+  ansible.builtin.import_tasks: service.yml

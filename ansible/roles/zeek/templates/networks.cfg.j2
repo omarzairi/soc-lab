@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+#
+# Réseaux « locaux » pour Zeek (variable Site::local_nets) : ils orientent
+# les connexions (champs local_orig/local_resp de conn.log) et limitent
+# l'inventaire des machines et services (known_hosts, known_services).
+# Format : <réseau CIDR> <description>
+{% for network in zeek_local_networks %}
+{{ network.cidr }}    {{ network.name }}
+{% endfor %}

@@ -1,0 +1,216 @@
+# =============================================================================
+# Vérification du lot 2 (sonde réseau) : « lab run verify/nids.yml ».
+# Ne modifie rien sur les machines (changed=0 attendu). Contrôle :
+#   1. Suricata actif, configuration valide (suricata -T), jeu de règles chargé
+#      au-dessus d'un seuil (ET Open présent), fichiers de règles en place ;
+#   2. Zeek en marche (zeekctl status), fichier Intel en place ;
+#   3. droits de lecture des journaux pour Splunk UF (groupes adm et zeek) ;
+#   4. bout en bout : Kali envoie une requête HTTP marquée vers la cible, et
+#      la requête doit apparaître dans eve.json (Suricata) ET dans http.log
+#      (Zeek) ; conn.log doit être du JSON valide.
+# Prérequis : rôles suricata, zeek, sensor_capture et cible web (Apache)
+# déployés, duplication du trafic fonctionnelle (verify/mirroring.yml).
+# =============================================================================
+- name: Préparer un marqueur unique pour cette vérification
+  hosts: localhost
+  gather_facts: false
+  tags: [nids, verify]
+  tasks:
+    - name: Calculer le marqueur (User-Agent de la requête de test)
+      ansible.builtin.set_fact:
+        nids_verify_marker: "lab-verify-nids-{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+
+- name: Vérifier les services de la sonde réseau
+  hosts: sensors
+  become: true
+  gather_facts: false
+  tags: [nids, verify]
+  vars:
+    # ET Open charge environ 50 000 règles actives ; moins de 20 000 signifie
+    # que suricata-update n'a pas abouti (seules nos règles seraient chargées).
+    nids_verify_min_rules: 20000
+  tasks:
+    - name: Relever l'état des services
+      ansible.builtin.service_facts:
+
+    - name: Vérifier que Suricata et Zeek sont actifs
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['suricata.service'].state == 'running'
+          - ansible_facts.services['zeek.service'].state in ['running', 'exited']
+        fail_msg: "Suricata ou Zeek n'est pas actif : systemctl status suricata zeek"
+        quiet: true
+
+    # Validation de la configuration en place avec nos règles seulement : un
+    # test avec tout ET Open doublerait la mémoire utilisée par Suricata sur
+    # une sonde qui tourne déjà. Le chargement réel d'ET Open est vérifié
+    # juste après, sur le moteur en marche (ruleset-stats).
+    - name: Valider la configuration de Suricata (suricata -T)
+      ansible.builtin.command:
+        cmd: >-
+          /usr/bin/suricata -T -c /etc/suricata/suricata.yaml -l /var/lib/suricata/validate
+          -S /var/lib/suricata/rules/local.rules
+      changed_when: false
+
+    - name: Interroger le moteur sur le jeu de règles chargé
+      ansible.builtin.command:
+        cmd: /usr/bin/suricatasc -c ruleset-stats
+      register: nids_ruleset_stats
+      changed_when: false
+
+    - name: Vérifier le nombre de règles chargées
+      ansible.builtin.assert:
+        that:
+          - nids_ruleset.return == 'OK'
+          - nids_ruleset.message[0].rules_loaded | int >= nids_verify_min_rules
+        fail_msg: >-
+          {{ nids_ruleset.message[0].rules_loaded | default('?') }} règles chargées
+          (minimum {{ nids_verify_min_rules }}) : lancer
+          « systemctl start lab-suricata-update » avec le NAT actif.
+        success_msg: >-
+          {{ nids_ruleset.message[0].rules_loaded }} règles chargées,
+          {{ nids_ruleset.message[0].rules_failed }} en échec.
+      vars:
+        nids_ruleset: "{{ nids_ruleset_stats.stdout | from_json }}"
+
+    - name: Relever les fichiers de règles et le fichier Intel
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /var/lib/suricata/rules/suricata.rules
+        - /var/lib/suricata/rules/local.rules
+        - /var/lib/suricata/rules/misp.rules
+        - /opt/zeek/share/zeek/site/lab/intel/misp.intel
+      register: nids_files
+
+    - name: Vérifier que ces fichiers existent
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "{{ item.item }} est absent"
+        quiet: true
+      loop: "{{ nids_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Interroger zeekctl
+      ansible.builtin.command:
+        cmd: /opt/zeek/bin/zeekctl status
+      register: nids_zeek_status
+      changed_when: false
+
+    - name: Vérifier que le nœud Zeek est en marche
+      ansible.builtin.assert:
+        that: "' running ' in nids_zeek_status.stdout"
+        fail_msg: "{{ nids_zeek_status.stdout }}"
+        quiet: true
+
+    - name: Relever les droits des journaux
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /var/log/suricata
+        - /var/log/suricata/eve.json
+        - /opt/zeek/logs
+        - /opt/zeek/spool
+      register: nids_log_modes
+
+    - name: Vérifier que Splunk UF peut lire les journaux (groupes adm et zeek)
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.gr_name == nids_expected_modes[item.item][0]
+          - item.stat.mode == nids_expected_modes[item.item][1]
+        fail_msg: >-
+          {{ item.item }} : groupe {{ item.stat.gr_name | default('?') }}, droits
+          {{ item.stat.mode | default('?') }} ; attendu {{ nids_expected_modes[item.item] }}
+        quiet: true
+      loop: "{{ nids_log_modes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      vars:
+        # Chemin -> [groupe, droits] posés par les rôles suricata et zeek.
+        nids_expected_modes:
+          /var/log/suricata: [adm, "2750"]
+          /var/log/suricata/eve.json: [adm, "0640"]
+          /opt/zeek/logs: [zeek, "2750"]
+          /opt/zeek/spool: [zeek, "2750"]
+
+- name: Envoyer une requête HTTP marquée depuis Kali vers la cible
+  hosts: attackers
+  gather_facts: false
+  tags: [nids, verify]
+  tasks:
+    # Erreur tolérée ici : si la cible ne répond pas, la vérification suivante
+    # échouera avec un message explicite.
+    - name: Requête HTTP avec le marqueur comme User-Agent
+      ansible.builtin.uri:
+        url: "http://{{ lab_ips.target.monitored }}/"
+        headers:
+          User-Agent: "{{ hostvars['localhost']['nids_verify_marker'] }}"
+        status_code: [200, 301, 302, 403, 404]
+        timeout: 10
+      register: nids_probe
+      failed_when: false
+
+- name: Vérifier que Suricata et Zeek ont vu la requête
+  hosts: sensors
+  become: true
+  gather_facts: false
+  tags: [nids, verify]
+  vars:
+    nids_marker: "{{ hostvars['localhost']['nids_verify_marker'] }}"
+  tasks:
+    - name: Attendre la transaction HTTP dans eve.json (Suricata)
+      ansible.builtin.command:
+        cmd: grep -c -F {{ nids_marker }} /var/log/suricata/eve.json
+      register: nids_eve_hits
+      until: nids_eve_hits.rc == 0
+      retries: 12
+      delay: 5
+      changed_when: false
+      failed_when: false
+
+    - name: Attendre la requête dans http.log (Zeek)
+      ansible.builtin.command:
+        cmd: grep -c -F {{ nids_marker }} /opt/zeek/logs/current/http.log
+      register: nids_zeek_hits
+      until: nids_zeek_hits.rc == 0
+      retries: 12
+      delay: 5
+      changed_when: false
+      failed_when: false
+
+    - name: Vérifier que les deux sondes ont vu la requête de Kali
+      ansible.builtin.assert:
+        that:
+          - nids_eve_hits.rc == 0
+          - nids_zeek_hits.rc == 0
+        fail_msg: >-
+          Requête marquée « {{ nids_marker }} » vue par Suricata : {{ nids_eve_hits.rc == 0 }},
+          par Zeek : {{ nids_zeek_hits.rc == 0 }}. Vérifier la duplication du
+          trafic (verify/mirroring.yml), Apache sur la cible et les services.
+        success_msg: Requête de Kali vue par Suricata (eve.json) et par Zeek (http.log).
+
+    # conn.log s'écrit à la FIN de chaque connexion (quelques secondes après
+    # la requête) ; la dernière ligne doit être un objet JSON valide.
+    - name: Attendre une connexion vers la cible dans conn.log (Zeek)
+      ansible.builtin.command:
+        cmd: grep -c -F '"id.resp_h":"{{ lab_ips.target.monitored }}"' /opt/zeek/logs/current/conn.log
+      register: nids_conn_hits
+      until: nids_conn_hits.rc == 0
+      retries: 12
+      delay: 5
+      changed_when: false
+
+    - name: Lire la dernière ligne de conn.log
+      ansible.builtin.command:
+        cmd: tail -n 1 /opt/zeek/logs/current/conn.log
+      register: nids_conn_tail
+      changed_when: false
+
+    - name: Vérifier que conn.log est au format JSON
+      ansible.builtin.assert:
+        that:
+          - (nids_conn_tail.stdout | from_json).uid is defined
+        fail_msg: "conn.log n'est pas au format JSON : {{ nids_conn_tail.stdout[:200] }}"
+        success_msg: conn.log est au format JSON.

@@ -1,0 +1,94 @@
+# Installation de Suricata 8.0.x depuis le PPA officiel de l'OISF.
+# Le PPA est déclaré à la main (clé dédiée + fichier deb822) plutôt qu'avec
+# add-apt-repository : chaque étape est visible, et l'empreinte de la clé est
+# vérifiée avant que APT ne lui fasse confiance.
+- name: Installer les outils nécessaires (GnuPG pour vérifier la clé, jq pour lire eve.json)
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - gnupg
+      - jq
+    state: present
+
+- name: Créer le dossier des clés APT
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Téléchargée une seule fois (force: false) : la clé d'un PPA Launchpad
+# n'expire pas, et un second téléchargement ne doit pas modifier la machine.
+- name: Télécharger la clé de signature du PPA depuis le serveur de clés Ubuntu
+  ansible.builtin.get_url:
+    url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ suricata_ppa_key_fingerprint }}"
+    dest: "{{ suricata_ppa_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+- name: Lire l'empreinte de la clé téléchargée
+  ansible.builtin.command:
+    cmd: gpg --show-keys --with-colons {{ suricata_ppa_keyring }}
+  register: suricata_ppa_key_info
+  changed_when: false
+
+- name: Vérifier que la clé est bien celle du PPA attendu
+  ansible.builtin.assert:
+    that:
+      - ("fpr:::::::::" ~ suricata_ppa_key_fingerprint ~ ":") in suricata_ppa_key_info.stdout
+    fail_msg: >-
+      La clé {{ suricata_ppa_keyring }} n'a pas l'empreinte attendue
+      {{ suricata_ppa_key_fingerprint }} : dépôt refusé (clé falsifiée ou PPA
+      changé sans mettre à jour suricata_ppa_key_fingerprint).
+    quiet: true
+
+- name: Déclarer le dépôt APT du PPA (format deb822, clé limitée à ce dépôt)
+  ansible.builtin.template:
+    src: oisf-suricata.sources.j2
+    dest: /etc/apt/sources.list.d/oisf-suricata.sources
+    owner: root
+    group: root
+    mode: "0644"
+  register: suricata_repo
+
+- name: Relever les paquets déjà installés
+  ansible.builtin.package_facts:
+    manager: apt
+
+# update_cache : l'index APT est relu si le dépôt vient d'être ajouté ou si
+# Suricata n'est pas encore installé. Sans index à jour, APT installerait la
+# version 7.0 d'Ubuntu (dépôt universe) au lieu de la 8.0 du PPA.
+# allow_change_held_packages : permet de changer VOLONTAIREMENT de version
+# (suricata_package_version) malgré le blocage « hold » posé plus bas.
+- name: Installer Suricata (suricata-update et suricatasc sont inclus)
+  ansible.builtin.apt:
+    name: "{{ 'suricata=' ~ suricata_package_version if suricata_package_version | length > 0 else 'suricata' }}"
+    state: present
+    update_cache: "{{ suricata_repo is changed or 'suricata' not in ansible_facts.packages }}"
+    allow_change_held_packages: true
+
+- name: Relever la version installée
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Vérifier que la branche installée est la bonne
+  ansible.builtin.assert:
+    that:
+      - suricata_installed_version is match('^([0-9]+:)?' ~ (suricata_expected_branch | regex_escape) ~ '\.')
+    fail_msg: >-
+      Suricata {{ suricata_installed_version }} installé, branche
+      {{ suricata_expected_branch }} attendue : vérifier le PPA {{ suricata_ppa }}.
+    quiet: true
+  vars:
+    # Version Debian complète, avec époque : « 1:8.0.8-0ubuntu0 ».
+    suricata_installed_version: "{{ ansible_facts.packages['suricata'][0].version }}"
+
+# « hold » : apt upgrade (y compris la mise à jour complète du rôle common)
+# ne changera plus la version ; une mise à jour se fait volontairement.
+- name: Bloquer les mises à jour automatiques de Suricata
+  ansible.builtin.dpkg_selections:
+    name: suricata
+    selection: hold

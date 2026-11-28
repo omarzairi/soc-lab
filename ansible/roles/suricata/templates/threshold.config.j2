@@ -1,0 +1,21 @@
+# Géré par Ansible (rôle suricata) : ne pas modifier à la main.
+#
+# Suppressions de faux positifs (cahier, lot 6.2 : « ajuster les règles »).
+# Une suppression fait taire UNE règle, de préférence pour UNE adresse : la
+# règle continue de protéger contre tout le reste. Source : variable
+# suricata_suppressions (inventaire), relue par Suricata à chaque
+# rechargement des règles.
+#
+# Syntaxe : suppress gen_id 1, sig_id <SID>, track <by_src|by_dst>, ip <adresse>
+#
+# Les seuils de nos propres règles sont écrits dans les règles elles-mêmes
+# (threshold, detection_filter), là où on les lit et les explique.
+{% for suppression in suricata_suppressions %}
+
+# {{ suppression.reason | default('Suppression sans justification (à documenter)') }}
+{% if suppression.ip is defined %}
+suppress gen_id 1, sig_id {{ suppression.sid }}, track {{ suppression.track | default('by_src') }}, ip {{ suppression.ip }}
+{% else %}
+suppress gen_id 1, sig_id {{ suppression.sid }}
+{% endif %}
+{% endfor %}

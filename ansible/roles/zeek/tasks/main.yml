@@ -1,0 +1,13 @@
+# =============================================================================
+# Rôle zeek : NSM (analyse des métadonnées réseau) de la sonde (cahier, lots
+# 2.4 et 2.5). Ordre : paquet -> configuration -> service.
+# Documentation : docs/fr/composants/zeek.md.
+# =============================================================================
+- name: Installer Zeek depuis le dépôt officiel openSUSE Build Service
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configurer zeekctl, la politique locale et les scripts du laboratoire
+  ansible.builtin.import_tasks: config.yml
+
+- name: Activer Zeek
+  ansible.builtin.import_tasks: service.yml
