@@ -65,6 +65,15 @@
     groups: ["{{ lab_pki_group }}"]
     append: true
 
+# Splunk lit user-seed.conf au premier démarrage puis le supprime ; ensuite les
+# comptes sont dans etc/passwd et le fichier serait réécrit (mot de passe en
+# clair laissé sur le disque) à chaque passage.
+- name: Lire si le compte administrateur existe déjà
+  ansible.builtin.stat:
+    path: "{{ splunk_home }}/etc/passwd"
+    get_checksum: false
+  register: splunk_passwd
+
 - name: Définir le compte administrateur initial (lu au premier démarrage)
   ansible.builtin.template:
     src: user-seed.conf.j2
@@ -73,6 +82,7 @@
     group: splunk
     mode: "0600"
     force: false
+  when: not splunk_passwd.stat.exists
   no_log: true
 
 - name: Installer la licence Developer si l'équipe l'a déposée dans .lab/splunk.lic
