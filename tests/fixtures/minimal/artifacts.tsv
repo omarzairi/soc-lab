@@ -1,0 +1,3 @@
+# Artefacts factices pour les tests.
+key	kind	name	version	provider	relpath	algo	checksum	url
+ubuntu-vmware	box	lab/ubuntu-24.04	1	vmware_desktop	boxes/u.box	sha256	00	https://example.invalid/u
