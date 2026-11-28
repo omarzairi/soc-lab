@@ -1,0 +1,5 @@
+source,detection_id,detection_name,technique_id,technique_name,tactic
+splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1110.001,Password Guessing,credential-access
+splunk,SOC-COR-01 Scan puis brute force,Scan puis brute force (corrélation),T1046,Network Service Discovery,discovery
+splunk,SOC-COR-02 Score de risque,Chaîne d'attaque par score de risque,T1078,Valid Accounts,initial-access
+splunk,SOC-ALR-10 IOC MISP,Indicateur MISP observé,T1071,Application Layer Protocol,command-and-control
