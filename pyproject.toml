@@ -16,6 +16,11 @@ extend-exclude = [".vagrant", ".lab"]
 # UP : syntaxe Python moderne ; SIM : simplifications.
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Les tests comparent des lignes de configuration complètes (règles nftables,
+# lignes de tableau) : les couper rendrait les attendus illisibles.
+"tests/**" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # « . » : paquets à la racine du dépôt (purple/) ; « tools » : labconfig.
