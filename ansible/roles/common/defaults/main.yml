@@ -19,6 +19,7 @@ common_packages:
   - acl
   - rsync
   - python3-cryptography   # modules community.crypto (ICP du laboratoire)
+  - python3-debian         # module deb822_repository (dépôts Wazuh)
 
 # Journal systemd conservé entre les redémarrages, taille bornée.
 common_journald_max_use: 300M
