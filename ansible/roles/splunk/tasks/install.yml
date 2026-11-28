@@ -76,14 +76,25 @@
   no_log: true
 
 - name: Installer la licence Developer si l'équipe l'a déposée dans .lab/splunk.lic
-  ansible.builtin.copy:
-    src: "{{ lab_state_dir }}/splunk.lic"
-    dest: "{{ splunk_home }}/etc/licenses/enterprise/lab-developer.lic"
-    owner: splunk
-    group: splunk
-    mode: "0600"
   when: lookup('ansible.builtin.fileglob', lab_state_dir ~ '/splunk.lic') | length > 0
-  notify: Redémarrer Splunk
+  block:
+    # Le dossier n'existe pas forcément avant le premier démarrage.
+    - name: Créer le dossier des licences Enterprise
+      ansible.builtin.file:
+        path: "{{ splunk_home }}/etc/licenses/enterprise"
+        state: directory
+        owner: splunk
+        group: splunk
+        mode: "0700"
+
+    - name: Copier la licence Developer
+      ansible.builtin.copy:
+        src: "{{ lab_state_dir }}/splunk.lic"
+        dest: "{{ splunk_home }}/etc/licenses/enterprise/lab-developer.lic"
+        owner: splunk
+        group: splunk
+        mode: "0600"
+      notify: Redémarrer Splunk
 
 - name: Lire si le démarrage par systemd est déjà activé
   ansible.builtin.stat:
