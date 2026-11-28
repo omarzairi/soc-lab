@@ -1,0 +1,69 @@
+# =============================================================================
+# Contrat partagé du SOC : noms et adresses utilisés par PLUSIEURS rôles.
+# Chaque valeur ici est une interface entre composants (ex. : le nom d'un
+# index Splunk est écrit par le rôle splunk_uf, lu par les recherches, par
+# Grafana, par le lanceur purple et par soc-responder). La modifier impose de
+# vérifier tous ses utilisateurs : voir docs/fr/contrats.md.
+# =============================================================================
+
+# --- Noms DNS (résolus par /etc/hosts, rôle common) --------------------------
+# Les certificats de l'ICP du laboratoire couvrent <vm>, <vm>.socmgmt,
+# <vm>.admin et les adresses IP : on utilise toujours le nom <vm>.socmgmt
+# pour que la vérification TLS réussisse.
+soc_splunk_api_url: "https://splunk.socmgmt:8089"
+soc_splunk_web_url: "https://splunk.socmgmt:8000"
+soc_grafana_url: "https://grafana.socmgmt:3000"
+soc_wazuh_api_url: "https://wazuh.socmgmt:55000"
+soc_iris_url: "https://soar.socmgmt"
+soc_responder_url: "https://soar.socmgmt:8443"
+soc_misp_url: "https://misp.socmgmt"
+
+# --- Splunk : index (lot 4.1 + extensions) ----------------------------------
+soc_indexes:
+  - { name: nids_suricata, description: "Alertes et métadonnées Suricata (eve.json)" }
+  - { name: nids_zeek, description: "Journaux Zeek (conn, dns, http, ssh, notice…)" }
+  - { name: hids_wazuh, description: "Alertes Wazuh (alerts.json du manager)" }
+  - { name: deception, description: "Interactions avec le leurre Cowrie (lot 9)" }
+  - { name: cti, description: "Indicateurs MISP et correspondances (lot 9)" }
+  - { name: soar, description: "Journal d'audit de soc-responder (lot 7)" }
+  - { name: purple, description: "Résultats des scénarios d'attaque (lot 6/8)" }
+  - { name: soc_risk, description: "Index de synthèse du score de risque par source" }
+
+# --- Splunk : jetons d'API (créés par le rôle splunk, lus par les clients) ---
+# Fichiers sur le contrôleur, hors Git. Chaque client a son compte de service.
+soc_splunk_token_files:
+  grafana: "{{ lab_secrets_dir }}/splunk_token_grafana"      # rôle lab_readonly
+  runner: "{{ lab_secrets_dir }}/splunk_token_runner"        # rôle lab_writer
+  responder: "{{ lab_secrets_dir }}/splunk_token_responder"  # rôle lab_writer
+
+# --- ICP du laboratoire (rôle lab_pki) ---------------------------------------
+lab_pki_dir: "{{ lab_etc_dir }}/pki"
+lab_pki_group: lab-pki
+# GID fixe : les conteneurs (soc-responder…) reçoivent ce groupe via
+# « group_add » pour lire la clé montée, sans être root.
+lab_pki_gid: 2900
+lab_pki_ca_cert: "{{ lab_pki_dir }}/ca.crt"                # 0644
+lab_pki_host_key: "{{ lab_pki_dir }}/host.key"             # 0640 root:lab-pki
+lab_pki_host_cert: "{{ lab_pki_dir }}/host.crt"            # 0644 (certificat seul)
+lab_pki_host_fullchain: "{{ lab_pki_dir }}/host-fullchain.crt"  # certificat + AC
+# Format attendu par Splunk : certificat, puis clé privée, puis AC.
+lab_pki_host_pem: "{{ lab_pki_dir }}/host.pem"             # 0640 root:lab-pki
+
+# --- Cible : compte volontairement faible (scénarios S2/S4) ------------------
+# Intentionnel et limité au laboratoire isolé : le mot de passe figure dans la
+# petite liste de mots de passe utilisée par Hydra (purple/wordlists/).
+soc_weak_user: webadmin
+soc_weak_password: azerty123
+
+# --- Jetons pièges (lot 9) : valeurs partagées -------------------------------
+# Écrites dans les faux fichiers de la cible (rôle honeytokens), recherchées
+# par Suricata si elles traversent le réseau (SID 1000009), acceptées par le
+# leurre Cowrie (mouvement latéral attiré vers « backup01 »).
+soc_honeytokens:
+  aws_access_key_id: AKIALABHONEYTKN00001
+  aws_secret_access_key: "lab/HoneyToken+NotARealSecret/0000000000001"
+  db_host: backup01
+  db_host_ip: 192.168.10.30
+  db_user: backup
+  db_password: "Backup2026!"
+  deploy_key_comment: deploy@backup01
