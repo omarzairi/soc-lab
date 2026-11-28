@@ -1,4 +1,4 @@
-# État local du laboratoire : clé SSH, mot de passe du coffre Ansible,
+# État local du laboratoire : clé SSH, mots de passe générés (.lab/secrets/),
 # profil et fournisseur choisis. Contient des secrets : ne jamais versionner.
 .lab/
 

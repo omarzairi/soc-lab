@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# =============================================================================
+# lab-run : point d'entrée unique d'Ansible sur le contrôleur.
+# Appelé depuis l'hôte par « lab run … » et « lab test » (via SSH sur le
+# réseau d'administration). Installé dans /opt/lab/bin par bootstrap.sh.
+#
+#   lab-run <playbook> [options]   lance playbooks/<playbook>
+#   lab-run --adhoc <motif> <cmd>  exécute une commande sur des VMs
+#   lab-run --test                 contrôles qualité (scripts/ci/check.sh)
+# =============================================================================
+set -euo pipefail
+
+export ANSIBLE_CONFIG=/vagrant/ansible/ansible.cfg
+export PATH="/opt/lab/venv/bin:$PATH"
+cd /vagrant/ansible
+
+# Les VMs démarrées par « lab up --only … » ; « all » = toutes.
+active="$(tr -d '[:space:]' < /vagrant/.lab/active-vms 2>/dev/null || echo all)"
+limit=()
+[[ -n "$active" && "$active" != all ]] && limit=(--limit "$active")
+
+case "${1:-}" in
+  --test)
+    exec bash /vagrant/scripts/ci/check.sh ;;
+  --adhoc)
+    [[ $# -ge 3 ]] || { echo "Utilisation : lab-run --adhoc <motif> <commande>" >&2; exit 2; }
+    exec ansible "$2" "${limit[@]}" -m ansible.builtin.command -a "$3" ;;
+  "")
+    echo "Utilisation : lab-run <playbook> [options] | --adhoc <motif> <cmd> | --test" >&2; exit 2 ;;
+  *)
+    playbook="$1"; shift
+    exec ansible-playbook "playbooks/$playbook" "${limit[@]}" "$@" ;;
+esac
