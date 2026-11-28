@@ -1,0 +1,69 @@
+# Configuration de la carte « segment » (réseau surveillé ou écoute).
+- name: Déterminer le rôle, le nom cible et l'adresse de la carte
+  ansible.builtin.set_fact:
+    lab_network_kind: "{{ lab_segment_macs | list | first }}"
+    lab_network_mac: "{{ lab_segment_macs.values() | first | lower }}"
+    lab_network_ifname: "{{ 'mon0' if (lab_segment_macs | list | first) == 'monitored' else 'capture0' }}"
+    lab_network_address: >-
+      {{ (lab_nics.monitored ~ '/' ~ lab_networks.monitored.cidr.split('/')[1])
+         if 'monitored' in lab_nics else '' }}
+
+- name: Trouver l'interface qui porte cette adresse MAC
+  ansible.builtin.shell: |
+    set -o pipefail
+    ip -br link | awk -v mac="{{ lab_network_mac }}" 'tolower($3) == mac { sub(/@.*/, "", $1); print $1 }'
+  args:
+    executable: /bin/bash
+  register: lab_network_current
+  changed_when: false
+
+- name: Signaler une carte de segment absente
+  ansible.builtin.assert:
+    that: lab_network_current.stdout | length > 0
+    fail_msg: >-
+      Aucune carte réseau avec la MAC {{ lab_network_mac }} : le Vagrantfile
+      n'a pas ajouté la carte du segment (voir docs/fr/decisions/ADR-001-segment-surveille.md).
+
+- name: Rendre le nom de la carte permanent (fichier .link lu par udev au démarrage)
+  ansible.builtin.template:
+    src: 10-lab-segment.link.j2
+    dest: "/etc/systemd/network/10-lab-{{ lab_network_ifname }}.link"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Renommer la carte immédiatement (sans redémarrage)
+  ansible.builtin.shell: |
+    set -e
+    ip link set dev {{ lab_network_current.stdout }} down
+    ip link set dev {{ lab_network_current.stdout }} name {{ lab_network_ifname }}
+    ip link set dev {{ lab_network_ifname }} up
+  args:
+    executable: /bin/bash
+  when: lab_network_current.stdout != lab_network_ifname
+  changed_when: true
+
+- name: Détecter le gestionnaire de réseau de la machine
+  ansible.builtin.stat:
+    path: /usr/sbin/netplan
+  register: lab_network_netplan
+
+- name: Adresser la carte avec netplan (Ubuntu)
+  ansible.builtin.template:
+    src: 60-lab-segment.yaml.j2
+    dest: /etc/netplan/60-lab-segment.yaml
+    owner: root
+    group: root
+    mode: "0600"   # netplan refuse les fichiers lisibles par tous
+  when: lab_network_netplan.stat.exists
+  notify: Appliquer netplan
+
+- name: Adresser la carte avec NetworkManager (Kali)
+  ansible.builtin.template:
+    src: lab-segment.nmconnection.j2
+    dest: "/etc/NetworkManager/system-connections/lab-{{ lab_network_ifname }}.nmconnection"
+    owner: root
+    group: root
+    mode: "0600"   # NetworkManager ignore les profils lisibles par d'autres
+  when: not lab_network_netplan.stat.exists
+  notify: Activer le profil NetworkManager

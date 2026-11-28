@@ -1,0 +1,18 @@
+# Géré par Ansible (rôle lab_network) : ne pas modifier à la main.
+[connection]
+id=lab-{{ lab_network_ifname }}
+type=ethernet
+interface-name={{ lab_network_ifname }}
+autoconnect=true
+
+[ethernet]
+mac-address={{ lab_network_mac | upper }}
+
+[ipv4]
+method=manual
+address1={{ lab_network_address }}
+# Jamais de route par défaut par le réseau surveillé (aucune sortie).
+never-default=true
+
+[ipv6]
+method=disabled

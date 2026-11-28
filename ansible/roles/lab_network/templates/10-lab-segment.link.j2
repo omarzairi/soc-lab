@@ -1,0 +1,9 @@
+# Géré par Ansible (rôle lab_network) : ne pas modifier à la main.
+# Donne un nom STABLE à la carte du segment, reconnue par son adresse MAC
+# (fixée par le Vagrantfile) : les noms ethN/ensN varient selon le
+# fournisseur (VMware, VirtualBox) et la distribution.
+[Match]
+MACAddress={{ lab_network_mac }}
+
+[Link]
+Name={{ lab_network_ifname }}
