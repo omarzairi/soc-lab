@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables lues par les assertions évaluées (eval)
 # =============================================================================
 # Tests de « lab.sh init » et de la garde de « lab.sh up » (hôte Linux).
 # Vagrant et VirtualBox sont remplacés par de petits scripts factices placés

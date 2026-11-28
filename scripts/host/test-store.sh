@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables lues par les assertions évaluées (eval)
 # =============================================================================
 # Tests de store.sh (magasin d'artefacts, hôte Linux).
 # Lancement : bash scripts/host/test-store.sh   (Linux, WSL ou CI)
