@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import ssl
+import subprocess
 import sys
 import time
 import urllib.request
@@ -21,6 +22,7 @@ from pathlib import Path
 import yaml
 
 from purple import interlock, report, scenarios
+from purple.campaign import run_campaign
 from purple.runner import run_scenario
 from purple.splunk import SplunkClient
 
@@ -31,6 +33,8 @@ from labconfig import enabled_vms, load  # noqa: E402
 STATE = REPO / ".lab"
 REPORTS = REPO / "reports"
 CA = "/etc/lab/pki/ca.crt"
+LAB_RUN = "/opt/lab/bin/lab-run"
+VERIFY_TIMEOUT_S = 600
 
 
 def lab_context() -> tuple[dict[str, str], dict]:
@@ -56,7 +60,9 @@ def selected(ids: list[str], lots: dict) -> list[dict]:
 
 
 def responder(method: str, path: str, body: dict | None = None) -> None:
-    """Pilote soc-responder (lot 7) : mode de confinement, levée des blocages."""
+    """Pilote soc-responder (lot 7) : mode de confinement, levée des blocages.
+
+    Lève OSError (injoignable, réponse HTTP en erreur) : l'appelant décide."""
     token = (STATE / "secrets" / "soar_admin_token").read_text(encoding="utf-8").split()[0]
     request = urllib.request.Request(
         f"https://soar.socmgmt:8443{path}",
@@ -64,12 +70,85 @@ def responder(method: str, path: str, body: dict | None = None) -> None:
         data=json.dumps(body).encode() if body is not None else None,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
+    urllib.request.urlopen(
+        request, context=ssl.create_default_context(cafile=CA), timeout=15
+    ).close()
+
+
+def reverify_isolation() -> None:
+    """Rejoue la vérification réelle de l'isolement, puis contrôle la preuve écrite.
+
+    Appelée avant chaque scénario : une VM redémarrée revient connectée."""
     try:
-        urllib.request.urlopen(
-            request, context=ssl.create_default_context(cafile=CA), timeout=15
-        ).close()
-    except OSError as exc:
-        print(f"  (soc-responder injoignable : {exc})")
+        done = subprocess.run([LAB_RUN, "verify/isolation.yml"], timeout=VERIFY_TIMEOUT_S)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise interlock.InterlockError(f"vérification de l'isolement impossible : {exc}") from exc
+    if done.returncode != 0:
+        raise interlock.InterlockError("vérification de l'isolement en échec (verify/isolation.yml)")
+    interlock.check(REPORTS / "isolation" / "latest.json", STATE / "snapshots" / "pre-attack.json")
+
+
+def _publish(outcome: dict, splunk, run_id: str) -> list[str]:
+    """Affiche les mesures et les envoie à Splunk (index purple) ; renvoie les erreurs."""
+    for r in outcome["results"]:
+        print(f"   {r['status']:<9} {r['detection']} ({r['source']}) délai={r['detection_delay_s']}")
+    for r in outcome["results"]:
+        event = {
+            "time": round(time.time(), 3),
+            "run_id": run_id,
+            "scenario_id": outcome["id"],
+            "isolation_verified": True,
+            "t0": outcome["t0"],
+            "false_positive": False,
+            **r,
+        }
+        try:
+            splunk.send_event("purple", "purple:result", event)
+        except (OSError, ValueError) as exc:
+            # Splunk absent : inutile de réessayer pour chaque mesure.
+            return [f"envoi des résultats à Splunk impossible : {exc}"]
+    return []
+
+
+def play(
+    scenario: dict,
+    *,
+    splunk,
+    admin: dict[str, str],
+    lots: dict,
+    containment: str | None,
+    run_id: str,
+    control=responder,
+) -> dict:
+    """Joue un scénario sous contrôle du mode de confinement (lot 7).
+
+    Mode non appliqué → RuntimeError, le scénario n'est pas joué (un test en
+    mode « enabled » joué en « dry-run » donnerait un faux résultat). Les
+    blocages sont levés même si le scénario échoue ; une levée en échec est
+    consignée dans « error »."""
+    mode = scenario.get("containment", containment)
+    respond = bool(lots.get("response")) and mode is not None
+    if respond:
+        try:
+            control("PUT", "/api/v1/mode", {"containment": mode})
+        except OSError as exc:
+            raise RuntimeError(f"mode de confinement « {mode} » non appliqué : {exc}") from exc
+    print(f"== {scenario['id']} {scenario['name']} ({', '.join(scenario['techniques'])})")
+    errors: list[str] = []
+    try:
+        outcome = run_scenario(scenario, splunk, admin)
+        errors += _publish(outcome, splunk, run_id)
+    finally:
+        if respond and mode == "enabled":
+            try:
+                control("POST", "/api/v1/release")
+            except OSError as exc:
+                message = f"levée des blocages en échec : {exc} (expiration automatique)"
+                print(f"   {message}")
+                errors.append(message)
+    if errors:
+        outcome["error"] = " ; ".join(errors)
+    return outcome
 
 
 def write_reports(run: dict) -> None:
@@ -104,37 +183,34 @@ def attack(ids: list[str], containment: str | None) -> int:
     token = (STATE / "secrets" / "splunk_token_runner").read_text(encoding="utf-8").strip()
     splunk = SplunkClient("https://splunk.socmgmt:8089", token, cafile=CA)
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    run = {"run_id": run_id, "isolation": proof, "scenarios": []}
-    with interlock.attack_lock(STATE / "attack.lock"):
-        for scenario in plan:
-            mode = scenario.get("containment", containment)
-            if lots.get("response") and mode:
-                responder("PUT", "/api/v1/mode", {"containment": mode})
-            print(f"== {scenario['id']} {scenario['name']} ({', '.join(scenario['techniques'])})")
-            outcome = run_scenario(scenario, splunk, admin)
-            for r in outcome["results"]:
-                print(
-                    f"   {r['status']:<9} {r['detection']} ({r['source']}) délai={r['detection_delay_s']}"
-                )
-                event = {
-                    "time": round(time.time(), 3),
-                    "run_id": run_id,
-                    "scenario_id": scenario["id"],
-                    "isolation_verified": True,
-                    "t0": outcome["t0"],
-                    "false_positive": False,
-                    **r,
-                }
-                splunk.send_event("purple", "purple:result", event)
-            if lots.get("response") and mode == "enabled":
-                responder("POST", "/api/v1/release")
-            run["scenarios"].append(outcome)
-    (REPORTS / "runs").mkdir(parents=True, exist_ok=True)
-    (REPORTS / "runs" / f"{run_id}.json").write_text(
-        json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    write_reports(run)
-    return 0
+    run = {"run_id": run_id, "isolation": proof, "scenarios": [], "aborted": None}
+
+    def run_one(scenario: dict) -> dict:
+        return play(
+            scenario,
+            splunk=splunk,
+            admin=admin,
+            lots=lots,
+            containment=containment,
+            run_id=run_id,
+        )
+
+    try:
+        with interlock.attack_lock(STATE / "attack.lock"):
+            run["scenarios"], run["aborted"] = run_campaign(plan, run_one, reverify_isolation)
+    finally:
+        # Archivé quoi qu'il arrive : les résultats obtenus ne sont jamais perdus.
+        (REPORTS / "runs").mkdir(parents=True, exist_ok=True)
+        (REPORTS / "runs" / f"{run_id}.json").write_text(
+            json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        write_reports(run)
+    if run["aborted"]:
+        print(f"ARRÊT : {run['aborted']}")
+    failed = [s["id"] for s in run["scenarios"] if s.get("error")]
+    if failed:
+        print(f"Scénarios en erreur : {', '.join(failed)}")
+    return 1 if run["aborted"] or failed else 0
 
 
 def regenerate() -> int:
