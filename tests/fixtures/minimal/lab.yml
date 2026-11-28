@@ -1,0 +1,47 @@
+# Laboratoire minimal pour les tests de l'inventaire (sous-ensemble du vrai).
+networks:
+  admin: { cidr: 192.168.99.0/24, host_ip: 192.168.99.1, kind: hostonly }
+  socmgmt: { cidr: 192.168.20.0/24, host_ip: 192.168.20.1, kind: hostonly }
+  monitored: { cidr: 192.168.10.0/24, kind: segment }
+
+lots:
+  deception: false
+
+profiles:
+  lite:
+    controller: { cpus: 1, memory_mb: 768 }
+    kali: { cpus: 1, memory_mb: 1024 }
+    sensor: { cpus: 1, memory_mb: 1024 }
+    splunk: { cpus: 1, memory_mb: 1024 }
+    decoy: { cpus: 1, memory_mb: 512 }
+
+vms:
+  kali:
+    box: kali
+    lot: platform
+    groups: [attackers]
+    nics: { admin: 192.168.99.210, monitored: 192.168.10.10 }
+  sensor:
+    box: ubuntu
+    lot: nids
+    groups: [sensors, forwarders]
+    nics: { admin: 192.168.99.111, socmgmt: 192.168.20.11, monitored: capture }
+  splunk:
+    box: ubuntu
+    lot: siem
+    groups: [splunk]
+    nics: { admin: 192.168.99.130, socmgmt: 192.168.20.30 }
+  decoy:
+    box: ubuntu
+    lot: deception
+    groups: [forwarders]
+    nics: { admin: 192.168.99.121, socmgmt: 192.168.20.21, monitored: 192.168.10.30 }
+  controller:
+    box: ubuntu
+    lot: platform
+    groups: [controller]
+    nics: { admin: 192.168.99.5, socmgmt: 192.168.20.5 }
+
+flows:
+  - { id: ssh-admin, from: controller, to: all, proto: tcp, ports: [22], net: admin, lot: platform }
+  - { id: splunk-s2s, from: forwarders, to: splunk, proto: tcp, ports: [9997], net: socmgmt, lot: siem }
