@@ -41,7 +41,8 @@
   ansible.builtin.wait_for:
     host: "{{ lab_nics.socmgmt }}"
     port: 55000
-    timeout: 180
+    # Manager et API Python sur une VM de 1 Go (profil lite) : démarrage lent.
+    timeout: 420
 
 - name: S'authentifier avec le mot de passe du laboratoire
   ansible.builtin.uri:
@@ -97,15 +98,18 @@
         password: "{{ wazuh_api_admin_password }}"
         force_basic_auth: true
         ca_path: "{{ lab_pki_ca_cert }}"
-      register: wazuh_manager_auth
+      # Variable distincte : une tâche ignorée enregistre quand même son
+      # résultat (« skipped »), ce qui effacerait le jeton au 2e passage.
+      register: wazuh_manager_reauth
       retries: 5
       delay: 3
-      until: wazuh_manager_auth.status == 200
+      until: wazuh_manager_reauth.status == 200
 
 - name: Retenir le jeton d'administration
   ansible.builtin.set_fact:
     wazuh_manager_headers:
-      Authorization: "Bearer {{ wazuh_manager_auth.json.data.token }}"
+      Authorization: >-
+        Bearer {{ (wazuh_manager_reauth if wazuh_manager_auth.status == 401 else wazuh_manager_auth).json.data.token }}
   no_log: true
 
 - name: Lire les utilisateurs, rôles et politiques de l'API
