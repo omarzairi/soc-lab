@@ -1,6 +1,18 @@
 # Vérification du lot 9 (déception) : Cowrie écoute, la redirection 22 → 2222
-# du leurre fonctionne depuis Kali (bannière EXACTE de Cowrie), et
-# l'interaction est journalisée.
+# du leurre fonctionne depuis Kali (bannière EXACTE de Cowrie), et cette
+# connexion-ci est journalisée (ligne écrite après le début du contrôle).
+- name: Repérer la fin actuelle du journal du leurre
+  hosts: decoys
+  become: true
+  gather_facts: false
+  tags: [deception]
+  tasks:
+    - name: Relever la taille de cowrie.json avant la connexion de Kali
+      ansible.builtin.stat:
+        path: /var/log/cowrie/cowrie.json
+        get_checksum: false
+      register: verify_cowrie_before
+
 - name: Contacter le leurre depuis Kali
   hosts: attackers
   become: false
@@ -32,10 +44,24 @@
   become: true
   gather_facts: false
   tags: [deception]
+  vars:
+    # Octets déjà présents avant le contrôle (0 si le journal n'existait pas).
+    verify_cowrie_offset: "{{ verify_cowrie_before.stat.size | default(0) }}"
   tasks:
-    - name: Chercher la connexion de Kali dans cowrie.json
-      ansible.builtin.command:
-        argv: [grep, -c, "{{ lab_ips.kali.monitored }}", /var/log/cowrie/cowrie.json]
+    # Seules les lignes écrites après le relevé comptent (Cowrie écrit en JSON
+    # compact : "src_ip":"…") ; si logrotate a tronqué le fichier entre-temps
+    # (copytruncate), tout le fichier est relu.
+    - name: Chercher la connexion de Kali parmi les nouvelles lignes de cowrie.json
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          size=$(stat -c %s /var/log/cowrie/cowrie.json);
+          start=$(( size >= {{ verify_cowrie_offset }} ? {{ verify_cowrie_offset }} + 1 : 1 ));
+          tail -c +"$start" /var/log/cowrie/cowrie.json
+          | grep -c -F '"src_ip":"{{ lab_ips.kali.monitored }}"'
+        executable: /bin/bash
       register: verify_cowrie
+      until: verify_cowrie.rc == 0
+      retries: 6
+      delay: 5
       changed_when: false
-      failed_when: verify_cowrie.stdout | default('0') | int == 0
