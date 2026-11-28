@@ -1,0 +1,11 @@
+# Exports de la sonde. misp.rules : root:suricata 0640, car Suricata recharge
+# ses règles sous l'utilisateur « suricata ».
+misp_export_sensor_jobs:
+  - { target: suricata, out: /var/lib/suricata/rules/misp.rules, mode: "0640", owner: root, group: suricata,
+      after: "/usr/bin/suricatasc -c reload-rules" }
+  - { target: zeek, out: /opt/zeek/share/zeek/site/lab/intel/misp.intel, mode: "0644", owner: root, group: zeek,
+      after: "" }
+# Export de Splunk : lookup de l'application soc_lab, propriété de splunk.
+misp_export_splunk_jobs:
+  - { target: splunk, out: /opt/splunk/etc/apps/soc_lab/lookups/misp_ioc.csv, mode: "0644", owner: splunk,
+      group: splunk, after: "" }

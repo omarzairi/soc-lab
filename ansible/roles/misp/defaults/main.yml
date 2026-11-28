@@ -1,0 +1,22 @@
+# Images misp-docker (MISP core 2.5.x) : étiquettes fixes, à confirmer sur
+# ghcr.io/misp/misp-docker lors de la recette (docs/fr/recette.md).
+misp_core_image: ghcr.io/misp/misp-docker/misp-core:v2.5.53
+misp_modules_image: ghcr.io/misp/misp-docker/misp-modules:v3.0.2
+misp_api: "https://{{ lab_nics.socmgmt }}"
+misp_headers:
+  Authorization: "{{ misp_admin_key }}"
+  Accept: application/json
+# Charge utile de démonstration (lot 8) : son empreinte est un indicateur.
+misp_payload_path: "{{ lab_repo_dir }}/purple/payloads/lab-implant.sh"
+misp_payload_attribute: >-
+  {{ [{'type': 'sha256', 'category': 'Payload delivery', 'to_ids': true, 'comment': 'lab-implant.sh (T1105)',
+       'value': lookup('ansible.builtin.file', misp_payload_path) | hash('sha256')}]
+     if lookup('ansible.builtin.fileglob', misp_payload_path) else [] }}
+# Campagne d'adversaire du laboratoire, décrite en code.
+misp_campaign:
+  info: "SOC lab - campagne d'attaque du laboratoire"
+  attributes:
+    - { type: ip-src, category: Network activity, to_ids: true, value: 192.168.10.10, comment: "poste attaquant" }
+    - { type: domain, category: Network activity, to_ids: true, value: c2.lab-campaign.example, comment: "C2 fictif" }
+    - { type: user-agent, category: Network activity, to_ids: false, value: "sqlmap", comment: "outil d'injection SQL" }
+    - { type: user-agent, category: Network activity, to_ids: false, value: "Mozilla/4.0 (Hydra)", comment: "brute force HTTP" }

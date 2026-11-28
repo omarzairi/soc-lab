@@ -1,0 +1,59 @@
+# =============================================================================
+# Rôle misp_export (lot 9) : les indicateurs MISP alimentent les capteurs
+# toutes les 15 minutes (timer systemd) :
+#   sonde  → règles Suricata (misp.rules) et renseignement Zeek (misp.intel) ;
+#   splunk → lookup misp_ioc.csv (alerte SOC-ALR-10).
+# =============================================================================
+- name: Déposer la clé d'API de MISP (lisible par root seul)
+  ansible.builtin.copy:
+    content: "{{ misp_admin_key }}\n"
+    dest: "{{ lab_etc_dir }}/misp.key"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Installer le script d'export
+  ansible.builtin.copy:
+    src: misp_export.py
+    dest: /usr/local/bin/misp_export.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Choisir les exports de cette machine
+  ansible.builtin.set_fact:
+    misp_export_jobs: "{{ misp_export_sensor_jobs if 'sensors' in group_names else misp_export_splunk_jobs }}"
+
+- name: Installer le service d'export
+  ansible.builtin.template:
+    src: lab-misp-export.service.j2
+    dest: /etc/systemd/system/lab-misp-export.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Installer la minuterie (toutes les 15 minutes)
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible (rôle misp_export).
+      [Unit]
+      Description=Export périodique des indicateurs MISP
+
+      [Timer]
+      OnBootSec=5min
+      OnUnitActiveSec=15min
+
+      [Install]
+      WantedBy=timers.target
+    dest: /etc/systemd/system/lab-misp-export.timer
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Activer la minuterie d'export
+  ansible.builtin.systemd_service:
+    name: lab-misp-export.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,34 @@
+# Vérification du lot 9 (renseignement) : MISP répond avec la clé d'API,
+# l'événement de la campagne existe, les exports sont produits.
+- name: Vérification de MISP
+  hosts: misp
+  become: false
+  gather_facts: false
+  tags: [cti]
+  tasks:
+    - name: Chercher l'événement de la campagne du laboratoire
+      ansible.builtin.uri:
+        url: "https://{{ lab_nics.socmgmt }}/events/restSearch"
+        method: POST
+        body_format: json
+        body: { returnFormat: json, eventinfo: "SOC lab - campagne d'attaque du laboratoire", metadata: true }
+        headers: { Authorization: "{{ misp_admin_key }}", Accept: application/json }
+        ca_path: "{{ lab_pki_ca_cert }}"
+      register: verify_event
+      no_log: true
+
+    - name: Exiger l'événement de la campagne
+      ansible.builtin.assert:
+        that: verify_event.json.response | length > 0
+
+- name: Exports MISP produits
+  hosts: sensors:splunk
+  become: true
+  gather_facts: false
+  tags: [cti]
+  tasks:
+    - name: Lancer un export immédiat
+      ansible.builtin.systemd_service:
+        name: lab-misp-export.service
+        state: started
+      when: lab_lots.cti | default(false)

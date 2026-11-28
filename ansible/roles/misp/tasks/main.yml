@@ -1,0 +1,74 @@
+# =============================================================================
+# Rôle misp (lot 9) : plateforme de renseignement sur la menace MISP, d'après
+# le projet officiel misp-docker (images épinglées), réglée pour une petite VM
+# (tampon InnoDB et mémoire PHP réduits), en HTTPS avec l'ICP du laboratoire.
+# Puis, « en tant que code » : l'événement de la campagne du laboratoire.
+# =============================================================================
+- name: Créer le dossier de l'application
+  ansible.builtin.file:
+    path: /opt/misp
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Écrire les secrets et la description des conteneurs
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/opt/misp/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: env.j2, dest: .env, mode: "0600" }
+    - { src: compose.yml.j2, dest: compose.yml, mode: "0640" }
+  no_log: true
+
+- name: Démarrer MISP
+  community.docker.docker_compose_v2:
+    project_src: /opt/misp
+    state: present
+    wait: true
+    wait_timeout: 900
+
+- name: Attendre l'API de MISP (clé de l'administrateur)
+  ansible.builtin.uri:
+    url: "{{ misp_api }}/servers/getVersion"
+    headers: "{{ misp_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  register: misp_version
+  until: misp_version.status == 200
+  retries: 60
+  delay: 10
+  no_log: true
+
+- name: Chercher l'événement de la campagne du laboratoire
+  ansible.builtin.uri:
+    url: "{{ misp_api }}/events/restSearch"
+    method: POST
+    body_format: json
+    body: { returnFormat: json, eventinfo: "{{ misp_campaign.info }}", metadata: true }
+    headers: "{{ misp_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  register: misp_existing
+  no_log: true
+
+- name: Créer l'événement de la campagne (indicateurs du laboratoire)
+  ansible.builtin.uri:
+    url: "{{ misp_api }}/events/add"
+    method: POST
+    body_format: json
+    body:
+      Event:
+        info: "{{ misp_campaign.info }}"
+        distribution: 0
+        threat_level_id: 2
+        analysis: 2
+        published: true
+        Tag: [{ name: "tlp:clear" }]
+        Attribute: "{{ misp_campaign.attributes + misp_payload_attribute }}"
+    headers: "{{ misp_headers }}"
+    ca_path: "{{ lab_pki_ca_cert }}"
+  when: misp_existing.json.response | default([]) | length == 0
+  changed_when: true
+  no_log: true
