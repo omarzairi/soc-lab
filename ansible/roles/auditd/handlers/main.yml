@@ -1,0 +1,5 @@
+# augenrules assemble /etc/audit/rules.d/*.rules et les charge dans le noyau ;
+# une erreur de syntaxe fait échouer ce handler (et donc le provisionnement).
+- name: Charger les règles d'audit
+  ansible.builtin.command: augenrules --load
+  changed_when: true

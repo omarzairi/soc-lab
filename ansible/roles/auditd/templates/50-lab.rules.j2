@@ -1,0 +1,60 @@
+## Géré par Ansible (rôle auditd) : ne pas modifier à la main.
+## Règles d'audit du laboratoire. Syntaxe :
+##   -w <chemin> -p <r|w|x|a> -k <clé>   surveille un fichier ou un dossier
+##   -a always,exit -F ... -S <appel>     journalise un appel système filtré
+## Les appels sont filtrés en 64 bits (arch=b64) ET 32 bits (arch=b32) : un
+## attaquant pourrait sinon passer par un programme 32 bits.
+
+## --- identity : comptes, groupes, droits sudo (T1136, T1098) ---
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k identity
+-w /etc/sudoers.d/ -p wa -k identity
+
+## --- shadow_access : lecture des empreintes de mots de passe (T1003.008) ---
+## Lecture ET écriture. Les lecteurs légitimes (sshd, sudo, passwd…) sont
+## écartés par la règle Wazuh 100108, qui connaît leur nom.
+-a always,exit -F path=/etc/shadow -F perm=rwa -k shadow_access
+
+## --- cron_persist : tâches planifiées (T1053.003) ---
+-w /etc/crontab -p wa -k cron_persist
+-w /etc/cron.d/ -p wa -k cron_persist
+-w /etc/cron.hourly/ -p wa -k cron_persist
+-w /etc/cron.daily/ -p wa -k cron_persist
+-w /var/spool/cron/crontabs/ -p wa -k cron_persist
+
+## --- ssh_keys : clés SSH autorisées (T1098.004) ---
+{% for result in auditd_ssh_stats.results if result.stat.exists %}
+-w {{ result.item }}/ -p wa -k ssh_keys
+{% endfor %}
+
+## --- setuid : pose d'un bit setuid/setgid (T1548.001) ---
+## « a1&06000 » : le mode demandé (2ᵉ argument de chmod, 3ᵉ de fchmodat)
+## contient le bit setuid (04000) ou setgid (02000).
+-a always,exit -F arch=b64 -S chmod,fchmod -F a1&06000 -k setuid
+-a always,exit -F arch=b64 -S fchmodat -F a2&06000 -k setuid
+-a always,exit -F arch=b32 -S chmod,fchmod -F a1&06000 -k setuid
+-a always,exit -F arch=b32 -S fchmodat -F a2&06000 -k setuid
+
+## --- log_tamper : effacement de traces dans /var/log (T1070.002) ---
+## Troncature (truncate, ouverture avec O_TRUNC = 01000), suppression ou
+## renommage. logrotate, qui le fait légitimement chaque jour, est exclu.
+-a always,exit -F arch=b64 -S truncate -F dir=/var/log -F exe!=/usr/sbin/logrotate -k log_tamper
+-a always,exit -F arch=b64 -S openat -F dir=/var/log -F a2&01000 -F exe!=/usr/sbin/logrotate -k log_tamper
+-a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat -F dir=/var/log -F exe!=/usr/sbin/logrotate -k log_tamper
+
+## --- webroot_write : écriture dans le site web (trace des web shells) ---
+-w /var/www/ -p wa -k webroot_write
+
+## --- exec_tools : exécution d'outils réseau et de téléchargement (T1105) ---
+{% for result in auditd_binaries.results if result.stat.exists and result.item in auditd_exec_tools %}
+-a always,exit -F arch=b64 -S execve -F path={{ result.item }} -k exec_tools
+{% endfor %}
+
+## --- reverse_shell : un shell qui ouvre une connexion IPv4 (T1059.004) ---
+## « a2=16 » : taille d'une adresse IPv4 (sockaddr_in) ; on ignore ainsi les
+## connexions locales (sockets Unix) que bash peut ouvrir légitimement.
+{% for result in auditd_binaries.results if result.stat.exists and result.item in auditd_shells %}
+-a always,exit -F arch=b64 -S connect -F a2=16 -F exe={{ result.item }} -k reverse_shell
+{% endfor %}
