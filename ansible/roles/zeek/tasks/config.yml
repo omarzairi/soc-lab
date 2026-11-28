@@ -60,7 +60,8 @@
 # existant avec sa ligne « #fields » (champs séparés par des tabulations).
 # force: false : l'export MISP (lot 9) réécrit ensuite ce fichier, Ansible
 # ne le remplace jamais. Zeek le relit automatiquement à chaque modification.
-- name: Créer le fichier Intel MISP s'il est absent (en-tête seul)
+# noqa no-tabs : le format Intel de Zeek EXIGE des tabulations (« 	 »).
+- name: Créer le fichier Intel MISP s'il est absent (en-tête seul)  # noqa: no-tabs
   ansible.builtin.copy:
     dest: "{{ zeek_intel_file }}"
     content: "#fields\tindicator\tindicator_type\tmeta.source\tmeta.desc\n"
