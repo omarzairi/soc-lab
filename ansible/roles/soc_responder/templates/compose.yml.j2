@@ -1,0 +1,26 @@
+# Géré par Ansible (rôle soc_responder).
+name: soc-responder
+services:
+  responder:
+    build: .
+    image: soc-responder:local
+    restart: unless-stopped
+    environment:
+      RESPONDER_CONFIG: /etc/soc-responder/config.yml
+    # Groupe lab-pki (GID fixe) : lecture de la clé TLS sans être root.
+    group_add: ["{{ lab_pki_gid }}"]
+    volumes:
+      - /opt/soc-responder/config.yml:/etc/soc-responder/config.yml:ro
+      - {{ lab_pki_dir }}:/etc/lab/pki:ro
+    # Les conteneurs n'héritent pas de /etc/hosts : noms du laboratoire.
+    extra_hosts:
+      - "splunk.socmgmt:{{ lab_ips.splunk.socmgmt }}"
+      - "wazuh.socmgmt:{{ lab_ips.wazuh.socmgmt }}"
+{% if 'misp' in lab_ips %}
+      - "misp.socmgmt:{{ lab_ips.misp.socmgmt }}"
+{% endif %}
+      - "soar.socmgmt:{{ lab_nics.socmgmt }}"
+    # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux soar-webhook).
+    ports:
+      - "{{ lab_nics.socmgmt }}:8443:8443"
+    mem_limit: 256m

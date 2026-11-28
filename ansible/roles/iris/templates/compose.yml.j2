@@ -1,0 +1,65 @@
+# Géré par Ansible (rôle iris) : d'après le docker-compose officiel de
+# DFIR-IRIS {{ lab_versions.iris }} ; images épinglées, mémoire bornée.
+name: iris
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+
+  db:
+    image: ghcr.io/dfir-iris/iriswebapp_db:{{ lab_versions.iris }}
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    mem_limit: 512m
+
+  app:
+    image: ghcr.io/dfir-iris/iriswebapp_app:{{ lab_versions.iris }}
+    command: ["nohup", "./iris-entrypoint.sh", "iriswebapp"]
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [rabbitmq, db]
+    volumes:
+      - iris_downloads:/home/iris/downloads
+      - user_templates:/home/iris/user_templates
+      - server_data:/home/iris/server_data
+    mem_limit: 1024m
+
+  worker:
+    image: ghcr.io/dfir-iris/iriswebapp_app:{{ lab_versions.iris }}
+    command: ["./wait-for-iriswebapp.sh", "app:8000", "./iris-entrypoint.sh", "iris-worker"]
+    restart: unless-stopped
+    env_file: .env
+    depends_on: [rabbitmq, db, app]
+    volumes:
+      - iris_downloads:/home/iris/downloads
+      - user_templates:/home/iris/user_templates
+      - server_data:/home/iris/server_data
+    mem_limit: 512m
+
+  nginx:
+    image: ghcr.io/dfir-iris/iriswebapp_nginx:{{ lab_versions.iris }}
+    restart: unless-stopped
+    environment:
+      IRIS_UPSTREAM_SERVER: app
+      IRIS_UPSTREAM_PORT: "8000"
+      INTERFACE_HTTPS_PORT: "443"
+      SERVER_NAME: soar.socmgmt
+      CERT_FILENAME: host-fullchain.crt
+      KEY_FILENAME: host.key
+    depends_on: [app]
+    # Publié UNIQUEMENT sur l'adresse de gestion SOC (flux analyst-iris).
+    ports:
+      - "{{ lab_nics.socmgmt }}:443:443"
+    volumes:
+      - {{ lab_pki_host_fullchain }}:/www/certs/host-fullchain.crt:ro
+      - {{ lab_pki_host_key }}:/www/certs/host.key:ro
+    mem_limit: 128m
+
+volumes:
+  db_data:
+  iris_downloads:
+  user_templates:
+  server_data:

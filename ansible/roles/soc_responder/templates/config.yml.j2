@@ -1,0 +1,26 @@
+# Géré par Ansible (rôle soc_responder) : contient des jetons, hors Git.
+webhook_token: "{{ soar_webhook_token }}"
+admin_token: "{{ soar_admin_token }}"
+# Le webhook n'accepte que Splunk ; l'API d'administration, le contrôleur.
+allowed_sources: ["{{ lab_ips.splunk.socmgmt }}"]
+containment_mode: "{{ lab_settings.response_containment | default('dry-run') }}"
+block_ttl_s: {{ lab_settings.response_block_ttl_s | default(300) }}
+# Adresse attaquée (réseau surveillé) → agent Wazuh qui pose le blocage.
+agents:
+{% for host in groups['wazuh_agents'] | default([]) if 'monitored' in lab_ips[host] %}
+  "{{ lab_ips[host].monitored }}": {{ host }}
+{% endfor %}
+protected_networks: ["{{ lab_networks.socmgmt.cidr }}", "{{ lab_networks.admin.cidr }}"]
+allowlist: []
+idempotency_window_s: 600
+misp_enabled: {{ (lab_lots.cti | default(false)) | lower }}
+ca_file: /etc/lab/pki/ca.crt
+splunk_url: "{{ soc_splunk_api_url }}"
+splunk_token: "{{ soc_responder_splunk_token }}"
+wazuh_url: "{{ soc_wazuh_api_url }}"
+wazuh_user: soc-responder
+wazuh_password: "{{ wazuh_api_responder_password }}"
+iris_url: "{{ soc_iris_url }}"
+iris_api_key: "{{ iris_admin_api_key }}"
+misp_url: "{{ soc_misp_url }}"
+misp_key: "{{ misp_admin_key }}"
