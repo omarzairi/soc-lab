@@ -1,8 +1,9 @@
 """Indicateurs de la campagne du laboratoire décrits dans le rôle misp (lot 9).
 
 Seuls les attributs « to_ids » sont exportés vers Suricata, Zeek et le lookup
-Splunk de SOC-ALR-10 : l'empreinte de lab-implant.sh doit être celle du
-fichier réellement transféré.
+Splunk de SOC-ALR-10 : l'adresse de Kali ne doit pas l'être (sinon l'alerte se
+déclencherait sur tout son trafic, ligne de base bénigne comprise), et
+l'empreinte de lab-implant.sh doit être celle du fichier réellement transféré.
 """
 
 import hashlib
@@ -51,6 +52,12 @@ def test_payload_hash_is_the_hash_of_the_transferred_file():
     (attribute,) = payload_attribute()
     assert attribute["value"] == hashlib.sha256(payload.read_bytes()).hexdigest()
     assert attribute["to_ids"] is True
+
+
+def test_attacker_address_is_context_not_a_detection_indicator():
+    attacker = campaign_attribute("192.168.10.10")
+    assert attacker["type"] == "ip-src"
+    assert attacker["to_ids"] is False
 
 
 def test_c2_domain_stays_a_detection_indicator():
