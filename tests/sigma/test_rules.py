@@ -7,9 +7,12 @@ correspond donc jamais, quelle que soit la qualité du reste de la règle.
 """
 
 import re
+import shlex
 from pathlib import Path
 
 import yaml
+
+from purple import scenarios
 
 REPO = Path(__file__).resolve().parents[2]
 RULES = REPO / "detections" / "sigma" / "rules"
@@ -55,3 +58,14 @@ def test_auditd_rules_filter_on_the_record_type_wazuh_keeps():
     for stem, rule in auditd_rules().items():
         types = {str(v) for field, values in selectors(rule) if field == "type" for v in values}
         assert types <= decoded, f"{stem} : type {types - decoded} jamais présent dans audit.type"
+
+
+def test_tool_download_rule_finds_the_path_where_x3_puts_it():
+    # auditd numérote les arguments tels que tapés : a0 = programme, puis
+    # chaque option ; « wget -q -O /tmp/… url » place donc le chemin en a3.
+    x3 = next(s for s in scenarios.load_all(REPO / "purple" / "scenarios") if s["id"] == "X3")
+    argv = shlex.split(next(step["run"] for step in x3["steps"] if step["on"] == "target"))
+    position = next(i for i, arg in enumerate(argv) if arg.startswith("/tmp/"))
+    found = dict(selectors(auditd_rules()["lab_tool_download_tmp"]))
+    assert argv[0] in found["a0"]
+    assert "/tmp/" in found.get(f"a{position}|startswith", []), f"chemin attendu en a{position}"
