@@ -1,0 +1,71 @@
+##! Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+##!
+##! Politique locale de la sonde, chargée par zeekctl (SitePolicyScripts).
+##! Base : local.zeek livré avec Zeek 8.0 ; les écarts sont commentés.
+##! Documentation : docs/fr/composants/zeek.md.
+
+# Sel des empreintes internes de Zeek (identifiants de fichiers), propre à la sonde.
+redef digest_salt = "{{ zeek_digest_salt }}";
+
+# Journaux au format JSON (cahier, lot 2.4) : un objet par ligne, lu tel quel
+# par Splunk (INDEXED_EXTRACTIONS = json, sourcetype zeek:<journal>).
+@load policy/tuning/json-logs
+
+# Sommes de contrôle ignorées : les copies de trafic entre VM portent souvent
+# des sommes non calculées (déchargement vers la carte virtuelle de
+# l'émetteur). Sinon Zeek ignorerait ces paquets (weird.log « bad_TCP_checksum »)
+# et les sessions resteraient vides. Même choix côté Suricata.
+redef ignore_checksums = T;
+
+# Community ID dans conn.log et notice.log : même identifiant de flux que
+# Suricata (eve.json, community_id ; graine 0 des deux côtés).
+@load policy/protocols/conn/community-id-logging
+@load policy/frameworks/notice/community-id
+
+# Scripts chargés et santé de la capture (paquets perdus : capture_loss.log).
+@load misc/loaded-scripts
+@load misc/capture-loss
+@load misc/stats
+
+# Inventaire logiciel (software.log) : versions de serveurs et de clients vues
+# sur le réseau, alertes sur les versions vulnérables connues.
+@load frameworks/software/vulnerable
+@load frameworks/software/version-changes
+@load protocols/ftp/software
+@load protocols/smtp/software
+@load protocols/ssh/software
+@load protocols/http/software
+
+# Signatures de shells Windows en clair (fournies par Zeek).
+@load-sigs frameworks/signatures/detect-windows-shells
+
+@load protocols/dns/detect-external-names
+@load protocols/ftp/detect
+
+# Inventaire des machines, services et certificats du réseau local.
+@load protocols/conn/known-hosts
+@load protocols/conn/known-services
+@load protocols/ssl/known-certs
+@load protocols/ssl/validate-certs
+@load protocols/ssl/log-hostcerts-only
+
+# Détections fournies par Zeek : force brute SSH (réglée dans
+# lab/ssh-bruteforce.zeek), noms d'hôtes « intéressants », injections SQL
+# répétées (notice HTTP::SQL_Injection_Attacker).
+@load protocols/ssh/detect-bruteforcing
+@load protocols/ssh/interesting-hostnames
+@load protocols/http/detect-sql-injection
+
+# Empreintes MD5/SHA1/SHA256 de tous les fichiers transférés (files.log) :
+# comparables aux indicateurs MISP (lot 9).
+@load frameworks/files/hash-all-files
+
+# Retirés par rapport au fichier livré, car le laboratoire est isolé :
+#  - frameworks/files/detect-MHR : requêtes DNS vers Team Cymru ;
+#  - protocols/ssh/geo-data : base GeoIP absente ;
+#  - notice/extend-email/hostnames : pas de courriel ;
+#  - frameworks/telemetry/log : métriques internes non exploitées.
+
+# Détections du laboratoire : module SOCLab et framework Intel alimenté par
+# MISP (share/zeek/site/lab/, copié depuis detections/zeek/site/).
+@load lab

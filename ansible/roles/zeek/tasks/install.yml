@@ -1,0 +1,100 @@
+# Installation de Zeek 8.0.x (binaires officiels, dépôt OBS security:zeek).
+# Comme pour Suricata : clé dédiée au dépôt, empreinte vérifiée, version bloquée.
+- name: Installer les outils nécessaires (GnuPG pour vérifier la clé, cron pour zeekctl)
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - gnupg
+      - cron
+    state: present
+
+- name: Créer le dossier des clés APT
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# force: true : OBS prolonge la validité de sa clé (expiration repoussée,
+# même empreinte) ; la retélécharger évite une clé expirée sur une sonde
+# ancienne. Le fichier ne change (changed) que lors de ces prolongations.
+- name: Télécharger la clé de signature du dépôt OBS
+  ansible.builtin.get_url:
+    url: "{{ zeek_obs_key_url }}"
+    dest: "{{ zeek_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+
+- name: Lire l'empreinte de la clé téléchargée
+  ansible.builtin.command:
+    cmd: gpg --show-keys --with-colons {{ zeek_keyring }}
+  register: zeek_key_info
+  changed_when: false
+
+- name: Vérifier que la clé est bien celle du projet OBS « security »
+  ansible.builtin.assert:
+    that:
+      - ("fpr:::::::::" ~ zeek_obs_key_fingerprint ~ ":") in zeek_key_info.stdout
+    fail_msg: >-
+      La clé {{ zeek_keyring }} n'a pas l'empreinte attendue
+      {{ zeek_obs_key_fingerprint }} : dépôt refusé.
+    quiet: true
+
+- name: Déclarer le dépôt APT de Zeek (format deb822, clé limitée à ce dépôt)
+  ansible.builtin.template:
+    src: zeek-obs.sources.j2
+    dest: /etc/apt/sources.list.d/zeek-obs.sources
+    owner: root
+    group: root
+    mode: "0644"
+  register: zeek_repo
+
+- name: Relever les paquets déjà installés
+  ansible.builtin.package_facts:
+    manager: apt
+
+# Le méta-paquet installe le moteur, zeekctl, zkg et les en-têtes ; tout va
+# dans {{ zeek_prefix }}. L'index APT est relu si le dépôt vient d'être ajouté
+# ou si Zeek n'est pas encore installé.
+- name: Installer Zeek
+  ansible.builtin.apt:
+    name: "{{ zeek_package }}"
+    state: present
+    update_cache: "{{ zeek_repo is changed or zeek_package not in ansible_facts.packages }}"
+
+- name: Relever la version installée
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Vérifier que la branche installée est la bonne
+  ansible.builtin.assert:
+    that:
+      - zeek_installed_version is match('^([0-9]+:)?' ~ (zeek_expected_branch | regex_escape) ~ '\.')
+    fail_msg: >-
+      Zeek {{ zeek_installed_version }} installé, branche
+      {{ zeek_expected_branch }} attendue : vérifier zeek_package.
+    quiet: true
+  vars:
+    # Version Debian complète, avec époque : « 1:8.0.11-0 ».
+    zeek_installed_version: "{{ ansible_facts.packages[zeek_package ~ '-core'][0].version }}"
+
+- name: Bloquer les mises à jour automatiques de Zeek
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ zeek_held_packages }}"
+
+# Confort des analystes : « zeek », « zeekctl », « zeek-cut » sans chemin complet.
+- name: Ajouter les outils Zeek au PATH des sessions interactives
+  ansible.builtin.copy:
+    dest: /etc/profile.d/zeek.sh
+    content: |
+      # Géré par Ansible (rôle zeek) : ne pas modifier à la main.
+      # Outils Zeek (zeekctl, zeek-cut…) installés hors du PATH standard.
+      export PATH="$PATH:{{ zeek_prefix }}/bin"
+    owner: root
+    group: root
+    mode: "0644"

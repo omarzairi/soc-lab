@@ -1,0 +1,53 @@
+# =============================================================================
+# Rôle zeek : valeurs par défaut (modifiables par l'inventaire).
+# Toutes les variables commencent par « zeek_ » (convention du projet).
+# =============================================================================
+
+# --- Paquet ------------------------------------------------------------------
+# Paquet des binaires officiels Zeek (openSUSE Build Service) : « zeek-8.0 »
+# (config/versions.yml), et non « zeek-lts », passé à la 9.0 le 2026-10-26.
+zeek_package: "{{ lab_versions.zeek_package }}"
+# Branche attendue : l'installation échoue si une autre version est installée.
+zeek_expected_branch: "8.0"
+# Paquets bloqués (« hold ») après installation : le méta-paquet, le moteur et
+# zeekctl (les dépendances sont liées à la version exacte du méta-paquet).
+zeek_held_packages:
+  - "{{ zeek_package }}"
+  - "{{ zeek_package }}-core"
+  - "{{ zeek_package | regex_replace('^zeek', 'zeekctl') }}"
+# Dépôt OBS « security:zeek » pour Ubuntu 24.04 (dépôt « plat » : pas de
+# composant, la suite est « / »).
+zeek_obs_distribution: "xUbuntu_{{ ansible_facts['distribution_version'] }}"
+zeek_obs_repo_url: "https://download.opensuse.org/repositories/security:/zeek/{{ zeek_obs_distribution }}/"
+zeek_obs_key_url: "https://download.opensuse.org/repositories/security:zeek/{{ zeek_obs_distribution }}/Release.key"
+# Empreinte de la clé « security OBS Project » (relevée le 2026-11-28). OBS
+# prolonge régulièrement la validité de cette clé sans en changer l'empreinte :
+# le rôle la retélécharge à chaque passage et vérifie l'empreinte.
+zeek_obs_key_fingerprint: "F9FA0223B56B116C363737EF5DA57BDD6DD785CA"
+zeek_keyring: /etc/apt/keyrings/zeek-obs.asc
+# Préfixe d'installation des paquets officiels.
+zeek_prefix: /opt/zeek
+
+# --- Capture et réseau --------------------------------------------------------
+zeek_capture_interface: capture0
+# Réseaux « locaux » pour Zeek (networks.cfg -> Site::local_nets) : sens des
+# connexions (local_orig/local_resp dans conn.log), inventaire known-hosts…
+zeek_local_networks:
+  - { cidr: 192.168.10.0/24, name: "Reseau surveille (Kali, cible, leurre)" }
+
+# --- Scripts du laboratoire ------------------------------------------------------
+# Lus sur le contrôleur (dépôt monté en /vagrant), copiés sur la sonde.
+zeek_site_src: "{{ lab_detections_dir }}/zeek/site/"
+zeek_site_dir: "{{ zeek_prefix }}/share/zeek/site/lab"
+# Fichier Intel alimenté par MISP (contrat § 9.2) ; créé vide s'il manque.
+zeek_intel_file: "{{ zeek_site_dir }}/intel/misp.intel"
+# Sel des empreintes internes de Zeek (identifiants de fichiers) : une valeur
+# propre à chaque sonde ; ce n'est pas un secret d'authentification.
+zeek_digest_salt: "soc-lab-{{ inventory_hostname }}"
+
+# --- Journaux ------------------------------------------------------------------
+# Rotation par Zeek toutes les heures (secondes) : les fichiers de
+# logs/current/ sont archivés dans logs/<date>/ et compressés.
+zeek_log_rotation_interval: 3600
+# Durée de conservation des archives (format zeekctl : « 7 day », « 12 hr »).
+zeek_log_expire_interval: "7 day"
