@@ -20,6 +20,8 @@ from pathlib import Path
 
 MAX_ISOLATION_AGE = timedelta(minutes=15)
 MAX_SNAPSHOT_AGE = timedelta(hours=12)
+# Écart d'horloge toléré : une preuve « du futur » est refusée.
+MAX_CLOCK_SKEW = timedelta(minutes=2)
 
 
 class InterlockError(RuntimeError):
@@ -52,6 +54,8 @@ def check(isolation_file: Path, snapshot_file: Path, now: datetime | None = None
         failed = ", ".join(proof.get("failed", [])) or "?"
         raise InterlockError(f"isolement non vérifié (machines en échec : {failed})")
     stamp = _parse(proof.get("timestamp"))
+    if stamp is not None and stamp - now > MAX_CLOCK_SKEW:
+        raise InterlockError("preuve d'isolement datée du futur : horloges à vérifier (chrony)")
     if stamp is None or now - stamp > MAX_ISOLATION_AGE:
         raise InterlockError(
             "preuve d'isolement trop ancienne (plus de 15 min) : relancer « lab verify isolation »"
