@@ -93,7 +93,7 @@ TOOLS = [
      "php", "#777BB4", "cible", "lot 1"),
     ("Suricata", "8.0", "IDS à signatures : ET Open + 12 règles maison.",
      "suricata", "#06b6d4", "sonde", "lot 2"),
-    ("Zeek", "8.0.11", "Métadonnées réseau ; scripts maison : scan, brute force, web.",
+    ("Zeek", "8.0.12", "Métadonnées réseau ; scripts maison : scan, brute force, web.",
      "zeek", "#14b8a6", "sonde", "lot 2"),
     ("Wazuh", "4.14.11", "HIDS : journaux, intégrité des fichiers, auditd, 17 règles maison.",
      "wazuh", "#3b82f6", "wazuh + agents", "lot 3"),
