@@ -118,7 +118,7 @@
       {{ zeek_expected_branch }} attendue : vérifier zeek_package.
     quiet: true
   vars:
-    # Version Debian complète, avec époque : « 1:8.0.11-0 ».
+    # Version Debian complète, avec époque : « 1:8.0.12-0 ».
     zeek_installed_version: "{{ ansible_facts.packages[zeek_package ~ '-core'][0].version }}"
 
 - name: Bloquer les mises à jour automatiques de Zeek

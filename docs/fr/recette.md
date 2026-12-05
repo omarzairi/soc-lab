@@ -13,7 +13,7 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 - [ ] `.\lab.cmd init` (crée `.lab/`).
 - [ ] `.\lab.cmd store fetch` **ou** `.\lab.cmd store import <clé USB>` puis
       `.\lab.cmd store verify` → « Magasin complet et intact ». Le magasin
-      contient aussi les 10 paquets Zeek 8.0.11 épinglés (≈ 70 Mo) : Zeek
+      contient aussi les 10 paquets Zeek 8.0.12 épinglés (≈ 70 Mo) : Zeek
       n'est plus installé depuis le dépôt OBS, dont la clé expirait le 2026-12-02.
 - [ ] (Recommandé) licence Splunk Developer déposée dans `.lab\splunk.lic`.
 

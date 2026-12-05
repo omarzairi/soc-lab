@@ -26,7 +26,7 @@ def zeek_artifacts():
 def test_zeek_packages_are_pinned_in_the_store():
     zeek = zeek_artifacts()
     assert {"zeek-8.0", "zeek-8.0-core", "zeekctl-8.0"} <= set(zeek)
-    assert {a.version for a in zeek.values()} == {"1:8.0.11-0"}
+    assert {a.version for a in zeek.values()} == {"1:8.0.12-0"}
     for a in zeek.values():
         assert a.kind == "package" and a.algo == "sha256"
         assert re.fullmatch(r"[0-9a-f]{64}", a.checksum), a.key
@@ -41,7 +41,9 @@ def test_zeek_role_never_declares_the_obs_repository():
     assert not (ROLE / "templates" / "zeek-obs.sources.j2").exists()
 
 
-def test_ci_installs_zeek_from_the_pinned_packages():
+def test_ci_checks_the_obs_key_fingerprint_before_trusting_the_repository():
+    # OBS ne garde que la dernière version : une URL épinglée finit en 404.
+    # La CI prend donc le dépôt, mais seulement si la clé a la bonne empreinte.
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "Release.key" not in ci
-    assert "artifacts.tsv" in ci and "sha256sum" in ci
+    assert "F9FA0223B56B116C363737EF5DA57BDD6DD785CA" in ci
+    assert "signed-by=" in ci and "trusted.gpg.d" not in ci

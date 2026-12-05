@@ -77,16 +77,20 @@ jobs:
         # Les fichiers de /etc/suricata du paquet ne sont lisibles que par root
         # et le groupe suricata : le test tourne avec sudo (PATH conservé).
         run: sudo -E env "PATH=$PATH" bash detections/tests/suricata/run.sh
-      # Même paquet que sur la sonde : épinglé (SHA-256) dans config/artifacts.tsv.
-      # Le dépôt OBS n'est pas déclaré (sa clé de signature expire).
-      - name: Installer Zeek 8.0 (paquet épinglé zeek-8.0-core)
+      # OBS ne garde que la dernière version de Zeek : une URL épinglée finit en
+      # 404. La CI prend donc le dépôt, après vérification de l'empreinte de sa
+      # clé ; la sonde, elle, installe la version épinglée du magasin.
+      - name: Installer Zeek 8.0 (dépôt OBS, paquet zeek-8.0-core)
         if: hashFiles('detections/tests/zeek/run.sh') != ''
         run: |
-          read -r url sum < <(awk -F'\t' '$1 == "zeek-8.0-core" { print $9, $8 }' config/artifacts.tsv)
-          curl -fsSL -o /tmp/zeek-core.deb "$url"
-          echo "$sum  /tmp/zeek-core.deb" | sha256sum -c -
+          curl -fsSL -o /tmp/zeek.asc https://download.opensuse.org/repositories/security:zeek/xUbuntu_24.04/Release.key
+          gpg --show-keys --with-colons /tmp/zeek.asc | grep -q '^fpr:::::::::F9FA0223B56B116C363737EF5DA57BDD6DD785CA:'
+          sudo install -d -m 0755 /etc/apt/keyrings
+          gpg --dearmor < /tmp/zeek.asc | sudo tee /etc/apt/keyrings/zeek.gpg > /dev/null
+          echo 'deb [signed-by=/etc/apt/keyrings/zeek.gpg] https://download.opensuse.org/repositories/security:/zeek/xUbuntu_24.04/ /' \
+            | sudo tee /etc/apt/sources.list.d/zeek.list
           sudo apt-get update
-          sudo apt-get install -y /tmp/zeek-core.deb
+          sudo apt-get install -y zeek-8.0-core
           echo /opt/zeek/bin >> "$GITHUB_PATH"
       - name: Scripts Zeek (rejeu des pcaps → notices attendues)
         if: hashFiles('detections/tests/zeek/run.sh') != ''

@@ -22,8 +22,8 @@ script permet d'y ajouter des détections : elles produisent des **notices**
 
 | Choix | Justification |
 |---|---|
-| Binaires officiels du projet openSUSE Build Service `security:zeek` (`xUbuntu_24.04`), **installés depuis le magasin d'artefacts** | Méthode recommandée par le projet Zeek (Ubuntu ne fournit pas Zeek 8). Les 10 paquets 8.0.11 sont épinglés par leur SHA-256 dans `config/artifacts.tsv` (`lab store fetch` les télécharge), copiés par le contrôleur et revérifiés sur la sonde. |
-| Paquet **`zeek-8.0`** (`config/versions.yml`), pas `zeek-lts` | `zeek-lts` est passé à la 9.0 (sortie le 2026-10-26) sans prévenir ; la 8.0 (8.0.11) est la LTS précédente, mûre. |
+| Binaires officiels du projet openSUSE Build Service `security:zeek` (`xUbuntu_24.04`), **installés depuis le magasin d'artefacts** | Méthode recommandée par le projet Zeek (Ubuntu ne fournit pas Zeek 8). Les 10 paquets 8.0.12 sont épinglés par leur SHA-256 dans `config/artifacts.tsv` (`lab store fetch` les télécharge ; OBS ne garde que la dernière version, d'où la copie du magasin par `lab store export` / `import`), copiés par le contrôleur et revérifiés sur la sonde. |
+| Paquet **`zeek-8.0`** (`config/versions.yml`), pas `zeek-lts` | `zeek-lts` est passé à la 9.0 (sortie le 2026-10-26) sans prévenir ; la 8.0 (8.0.12) est la LTS précédente, mûre. |
 | Dépôt OBS **non déclaré** sur la sonde (retiré s'il l'avait été) | La clé de signature du dépôt (`F9FA0223…6DD785CA`) expirait le 2026-12-02 : un dépôt à clé expirée fait échouer tout `apt update` de la sonde. Les sommes épinglées ont été relevées le 2026-11-28 dans l'index `Packages`, lui-même vérifié par la signature de `Release`. |
 | `assert` sur la version 8.0 puis `hold` de `zeek-8.0`, `zeek-8.0-core`, `zeekctl-8.0` | Pas de mise à jour involontaire. |
 
