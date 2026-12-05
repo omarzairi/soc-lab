@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Laboratoire SOC — Guide d'installation et de démonstration</title>
+<style>
+{{ base_css }}
+@page { size: A4; margin: 15mm 14mm 17mm 14mm;
+  @bottom-left { content: "Laboratoire SOC · Guide d'installation et de démonstration"; font-family: "Segoe UI", sans-serif; font-size: 7.5pt; color: #94a3b8; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-family: "Segoe UI", sans-serif; font-size: 7.5pt; color: #94a3b8; }
+}
+@page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+body { font-size: 10pt; }
+.cover { page: cover; height: 100vh; padding: 22mm 18mm; color: white; position: relative; overflow: hidden;
+  background: radial-gradient(120% 80% at 100% 0%, #312e81 0%, transparent 60%),
+              radial-gradient(90% 70% at 0% 100%, #0e7490 0%, transparent 55%), #0b1120; }
+.cover .kicker { font-size: 10pt; letter-spacing: .25em; text-transform: uppercase; color: #a5b4fc; font-weight: 700; }
+.cover h1 { color: white; font-size: 44pt; margin: 10mm 0 3mm; font-weight: 800; letter-spacing: -0.02em; }
+.cover h2 { color: #c7d2fe; font-size: 19pt; font-weight: 500; }
+.cover .lead { color: #cbd5e1; font-size: 11.5pt; max-width: 150mm; margin-top: 8mm; }
+.cover .need { margin-top: 14mm; display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.cover .need div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 4mm 5mm; }
+.cover .need b { display: block; color: white; font-size: 11pt; }
+.cover .need span { color: #94a3b8; font-size: 9pt; }
+.cover .phases { position: absolute; left: 18mm; right: 18mm; bottom: 20mm; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2.5mm; }
+.cover .phases div { border-top: 3px solid var(--c); padding-top: 2.5mm; font-size: 8.5pt; color: #e2e8f0; }
+.cover .phases b { display: block; color: var(--c); font-size: 15pt; font-family: var(--display); }
+.cover .art { position: absolute; right: -22mm; top: 118mm; width: 120mm; height: 120mm; opacity: .10; }
+.cover .art svg { width: 100%; height: 100%; }
+
+.phase { break-before: auto; break-after: avoid; margin-top: 9mm !important; display: flex; align-items: center; gap: 5mm; margin: 0 0 6mm;
+  padding: 5mm 6mm; border-radius: 14px; color: white; background: linear-gradient(110deg, var(--c), color-mix(in srgb, var(--c) 55%, #0b1120)); }
+.phase.first { break-before: auto; margin-top: 0 !important; }
+a.dl { display: block; background: #0b1120; color: #93c5fd; border-radius: 10px; padding: 8pt 11pt; margin: 4pt 0 6pt; font-family: var(--mono); font-size: 9pt; word-break: break-all; }
+.phase .n { font-family: var(--display); font-size: 30pt; font-weight: 800; line-height: 1; opacity: .9; }
+.phase h2 { color: white; font-size: 18pt; }
+.phase .d { margin-left: auto; font-size: 9pt; background: rgba(255,255,255,.18); border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
+.step { margin: 0 0 6mm; break-inside: avoid; }
+.step > h3 { display: flex; align-items: center; gap: 3mm; font-size: 12.5pt; margin-bottom: 2.5mm; }
+.step > h3 .b { flex: none; width: 8mm; height: 8mm; border-radius: 8px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c, var(--indigo)) 14%, white); color: var(--c, var(--indigo)); font-size: 10pt; font-weight: 800; }
+.step ol, .step ul { margin: 0 0 4pt; padding-left: 16pt; }
+.step li { margin: 1.5pt 0; }
+pre.cmd { background: #0b1120; color: #e2e8f0; border-radius: 10px; padding: 8pt 11pt; margin: 4pt 0 6pt;
+  font-family: var(--mono); font-size: 9.2pt; line-height: 1.55; white-space: pre-wrap; word-break: break-all; border: 1px solid #1e293b; }
+pre.cmd .c { color: #64748b; }
+pre.cmd .k { color: #a5b4fc; }
+pre.out { background: #f8fafc; color: #334155; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 6pt 10pt;
+  font-family: var(--mono); font-size: 8.6pt; margin: 3pt 0 6pt; white-space: pre-wrap; }
+.expect { display: block; font-size: 9.5pt; color: #065f46; background: #ecfdf5;
+  border-radius: 8px; padding: 4pt 8pt; margin: 3pt 0 4pt; }
+.expect::before { content: "✓  "; font-weight: 800; color: var(--emerald); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.card { border: 1px solid var(--line); border-radius: 12px; padding: 4mm 5mm; break-inside: avoid; }
+.card h4 { font-size: 10.5pt; margin-bottom: 2mm; display: flex; gap: 2mm; align-items: center; }
+.urls td:first-child { font-weight: 700; white-space: nowrap; }
+.urls td:nth-child(2) code { font-size: 9pt; }
+.demo td:first-child { white-space: nowrap; font-weight: 700; color: var(--indigo); }
+.demo td:nth-child(2) code { white-space: normal; }
+.trouble td:first-child { width: 36%; font-weight: 600; color: var(--ink); }
+.cheat td:first-child { white-space: nowrap; }
+.cheat td:first-child code { font-size: 9pt; }
+.tight { margin-top: -2mm; }
+h3.sec { font-size: 13pt; margin: 2mm 0 3mm; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COUVERTURE ============================== -->
+<section class="cover">
+  <div class="art">{{ icon("shield", 120, "#a5b4fc") }}</div>
+  <div class="kicker">ENICarthage · 3ᵉ année Informatique · Projet SOC</div>
+  <h1>Laboratoire SOC</h1>
+  <h2>Guide d'installation et de démonstration</h2>
+  <p class="lead">De l'ordinateur vide à la démonstration complète, étape par étape, sous Windows 11.
+  Chaque commande est à copier telle quelle dans un terminal PowerShell.</p>
+  <div class="need">
+    <div><b>Windows 11, 64 bits</b><span>avec la virtualisation activée (Intel VT-x / AMD-V)</span></div>
+    <div><b>32 Go de RAM ou plus</b><span>les 10 machines virtuelles en utilisent ≈ 18 Go</span></div>
+    <div><b>200 Go libres sur un SSD</b><span>images, machines virtuelles, instantanés</span></div>
+    <div><b>Internet + 2 comptes gratuits</b><span>GitHub (accès au dépôt) · Broadcom (VMware)</span></div>
+  </div>
+  <div class="phases">
+    <div style="--c:#a5b4fc"><b>1</b>Préparer le PC</div>
+    <div style="--c:#67e8f9"><b>2</b>Installer les logiciels</div>
+    <div style="--c:#86efac"><b>3</b>Récupérer le projet</div>
+    <div style="--c:#fcd34d"><b>4</b>Construire le labo</div>
+    <div style="--c:#fda4af"><b>5</b>Vérifier</div>
+    <div style="--c:#f0abfc"><b>6</b>Démontrer</div>
+    <div style="--c:#cbd5e1"><b>7</b>Arrêter</div>
+  </div>
+</section>
+
+<!-- ============================== 1. PRÉPARER ============================== -->
+<div class="phase first" style="--c:#6366f1"><span class="n">1</span><h2>Préparer le PC</h2><span class="d">≈ 10 min</span></div>
+
+<div class="step"><h3><span class="b">1.1</span>Vérifier que la virtualisation est activée</h3>
+  <ol>
+    <li>Ouvrir le <b>Gestionnaire des tâches</b> : <code>Ctrl</code> + <code>Maj</code> + <code>Échap</code>.</li>
+    <li>Onglet <b>Performance</b> → <b>Processeur</b> → lire la ligne <b>Virtualisation</b>.</li>
+  </ol>
+  <div class="expect">« Virtualisation : Activé ».</div>
+  <div class="callout warn"><b class="t">Si « Désactivé »</b> : redémarrer, entrer dans le BIOS/UEFI (touche F2, F10, Suppr ou Échap selon la marque), activer <b>Intel VT-x</b> (ou <b>AMD-V / SVM</b>), enregistrer, redémarrer.</div>
+</div>
+
+<div class="step"><h3><span class="b">1.2</span>Ouvrir un terminal PowerShell</h3>
+  <p>Menu Démarrer → taper <b>Terminal</b> → Entrée. Toutes les commandes de ce guide se tapent ici (pas besoin d'administrateur : Windows demandera une confirmation quand il le faudra).</p>
+</div>
+
+<div class="step"><h3><span class="b">1.3</span>Choisir le disque du laboratoire</h3>
+  <pre class="cmd">Get-PSDrive -PSProvider FileSystem</pre>
+  <p>Regarder la colonne <b>Free (GB)</b> :</p>
+  <ul>
+    <li><b>Un disque D: avec 200 Go libres ou plus</b> → utiliser <b>D:</b> (cas normal, suivre les commandes telles quelles) ;</li>
+    <li><b>Seulement C:</b> → utiliser <b>C:</b> et suivre les variantes « <i>Seulement C:</i> » indiquées dans les étapes 2.6, 3.2 et 3.3.</li>
+  </ul>
+</div>
+
+<div class="step"><h3><span class="b">1.4</span>Éviter les interruptions</h3>
+  <ul>
+    <li>Brancher le chargeur et empêcher la mise en veille sur secteur :</li>
+  </ul>
+  <pre class="cmd">powercfg /change standby-timeout-ac 0</pre>
+  <ul>
+    <li>Quitter <b>Docker Desktop</b> s'il est installé (icône près de l'horloge → <i>Quit</i>), et déconnecter tout <b>VPN</b>.</li>
+  </ul>
+</div>
+
+<!-- ============================== 2. INSTALLER ============================== -->
+<div class="phase" style="--c:#0891b2"><span class="n">2</span><h2>Installer les logiciels</h2><span class="d">≈ 30 min</span></div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.1</span>Git</h3>
+  <pre class="cmd">winget install --id Git.Git -e --source winget</pre>
+  <p>Fermer puis rouvrir le terminal, et vérifier :</p>
+  <pre class="cmd">git --version</pre>
+  <div class="expect">« git version 2.x… ».</div>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.2</span>VMware Workstation Pro (gratuit)</h3>
+  <ol>
+    <li>Aller sur <a href="https://support.broadcom.com">https://support.broadcom.com</a> → <b>Register</b> : créer un compte gratuit, puis se connecter.</li>
+    <li>Menu <b>My Downloads</b> → chercher <b>VMware Workstation Pro</b> → choisir <b>Windows</b>.</li>
+    <li>Prendre la version <b>17.6.x</b> ou <b>25H2</b> si elle est proposée (sinon la plus récente : voir l'encadré de l'étape 3.3).</li>
+    <li>Lancer l'installateur, garder les options par défaut, redémarrer si demandé.</li>
+  </ol>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.3</span>Vagrant 2.4.9</h3>
+  <p>Télécharger et installer (options par défaut) :</p>
+  <a class="dl" href="https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9_windows_amd64.msi">https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9_windows_amd64.msi</a>
+  <p><b>Redémarrer le PC</b> à la fin (l'installateur le demande).</p>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.4</span>Vagrant VMware Utility 1.0.24</h3>
+  <p>Télécharger et installer (options par défaut) :</p>
+  <a class="dl" href="https://releases.hashicorp.com/vagrant-vmware-utility/1.0.24/vagrant-vmware-utility_1.0.24_windows_amd64.msi">https://releases.hashicorp.com/vagrant-vmware-utility/1.0.24/vagrant-vmware-utility_1.0.24_windows_amd64.msi</a>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.5</span>Extension VMware pour Vagrant</h3>
+  <pre class="cmd">vagrant plugin install vagrant-vmware-desktop --plugin-version 3.0.5</pre>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.6</span>Indiquer où ranger les données du laboratoire</h3>
+  <p><b>Cas normal (disque D:)</b> :</p>
+  <pre class="cmd">[Environment]::SetEnvironmentVariable('VAGRANT_HOME','D:\vagrant.d','User')
+[Environment]::SetEnvironmentVariable('LAB_STORE','D:\lab-store','User')</pre>
+  <p><b>Seulement C:</b> :</p>
+  <pre class="cmd">[Environment]::SetEnvironmentVariable('VAGRANT_HOME','C:\vagrant.d','User')
+[Environment]::SetEnvironmentVariable('LAB_STORE','C:\lab-store','User')</pre>
+  <p><b>Fermer puis rouvrir le terminal</b> pour que ces réglages soient pris en compte.</p>
+</div>
+
+<div class="step" style="--c:#0891b2"><h3><span class="b">2.7</span>Contrôle des installations</h3>
+  <pre class="cmd">vagrant --version
+vagrant plugin list
+Get-Service VagrantVMware</pre>
+  <div class="expect">« Vagrant 2.4.9 », « vagrant-vmware-desktop (3.0.5, global) », et le service « VagrantVMware » en état « Running ».</div>
+</div>
+
+<!-- ============================== 3. PROJET ============================== -->
+<div class="phase" style="--c:#059669"><span class="n">3</span><h2>Récupérer le projet</h2><span class="d">≈ 10 min</span></div>
+
+<div class="step" style="--c:#059669"><h3><span class="b">3.1</span>Accepter l'accès au dépôt GitHub</h3>
+  <p>Le dépôt <b>omarzairi/soc-lab</b> est privé : ouvrir l'invitation reçue par e-mail (ou sur <a href="https://github.com/notifications">github.com/notifications</a>) et cliquer sur <b>Accept invitation</b>.</p>
+</div>
+
+<div class="step" style="--c:#059669"><h3><span class="b">3.2</span>Télécharger le projet</h3>
+  <pre class="cmd">cd D:\
+git clone https://github.com/omarzairi/soc-lab.git
+cd soc-lab</pre>
+  <p><i>Seulement C:</i> : remplacer la première ligne par <code>cd $HOME</code>. Au premier <code>git clone</code>, Windows ouvre le navigateur pour se connecter à GitHub : accepter.</p>
+</div>
+
+<div class="step" style="--c:#059669"><h3><span class="b">3.3</span>Initialiser le laboratoire</h3>
+  <pre class="cmd">.\lab.cmd init</pre>
+  <p><i>Seulement C:</i> : <code>.\lab.cmd init --allow-c</code></p>
+  <div class="expect">« OK prérequis », « CRÉÉ clé SSH du laboratoire », « OK fournisseur : vmware_desktop », puis « Laboratoire initialisé ».</div>
+  <div class="callout warn"><b class="t">Message « ATTENTION VMware Workstation 26… : appliquez le correctif de registre »</b><br>
+  Ouvrir <a href="https://github.com/hashicorp/vagrant-vmware-desktop/issues/177">github.com/hashicorp/vagrant-vmware-desktop/issues/177</a>, télécharger le fichier <code>.reg</code> publié dans ce ticket, double-cliquer dessus et accepter, redémarrer le PC, puis relancer <code>.\lab.cmd init</code>.</div>
+  <div class="callout danger"><b class="t">Message « Le réseau du laboratoire est déjà utilisé par … »</b><br>
+  Une carte réseau (VPN, Wi-Fi d'un autre réseau…) utilise déjà 192.168.10.x, 192.168.20.x ou 192.168.99.x : la déconnecter, puis relancer <code>.\lab.cmd init</code>.</div>
+</div>
+
+<!-- ============================== 4. CONSTRUIRE ============================== -->
+<div class="phase" style="--c:#d97706"><span class="n">4</span><h2>Construire le laboratoire</h2><span class="d">≈ 3 à 5 h, le PC travaille seul</span></div>
+
+<div class="step" style="--c:#d97706"><h3><span class="b">4.1</span>Télécharger le magasin d'artefacts (≈ 15 Go)</h3>
+  <p><b>Option A — par Internet</b> :</p>
+  <pre class="cmd">.\lab.cmd store fetch</pre>
+  <p><b>Option B — depuis une clé USB préparée par l'équipe</b> (plus rapide ; <code>E:</code> = lettre de la clé) :</p>
+  <pre class="cmd"><span class="c"># sur le PC de l'équipe :</span>
+.\lab.cmd store export E:\
+<span class="c"># sur ce PC :</span>
+.\lab.cmd store import E:\</pre>
+  <p>Puis, dans les deux cas :</p>
+  <pre class="cmd">.\lab.cmd store verify</pre>
+  <div class="expect">« Magasin complet et intact ».</div>
+  <div class="callout info"><b class="t">Bon à savoir</b> : les images Ubuntu et Kali viennent du registre HCP Vagrant, qui ferme le <b>31 décembre 2026</b>. Après cette date, seule l'option B fonctionne.</div>
+</div>
+
+<div class="step" style="--c:#d97706"><h3><span class="b">4.2</span>Activer les extensions (réponse automatisée, leurre, renseignement)</h3>
+  <pre class="cmd">notepad config\lab.yml</pre>
+  <p>Dans la section <code>lots:</code>, remplacer les trois <code>false</code> par <code>true</code>, enregistrer (<code>Ctrl</code>+<code>S</code>), fermer :</p>
+  <div class="two">
+    <pre class="out">lots:
+  response: false
+  deception: false
+  cti: false</pre>
+    <pre class="out">lots:
+  response: true
+  deception: true
+  cti: true</pre>
+  </div>
+</div>
+
+<div class="step" style="--c:#d97706"><h3><span class="b">4.3</span>Créer les machines virtuelles</h3>
+  <pre class="cmd">Start-Transcript -Path "$HOME\Desktop\lab-installation.log"
+.\lab.cmd up --profile lite</pre>
+  <p>Crée les 10 VMs (le contrôleur en dernier). <b>Ne pas fermer la fenêtre.</b></p>
+  <div class="expect">La commande se termine sans « ERREUR », la dernière ligne du contrôleur affiche « Contrôleur prêt. ».</div>
+</div>
+
+<div class="step" style="--c:#d97706"><h3><span class="b">4.4</span>Configurer tout le laboratoire (Ansible)</h3>
+  <pre class="cmd">.\lab.cmd provision
+Stop-Transcript</pre>
+  <p>Installe et configure tous les outils dans les VMs (Suricata, Zeek, Wazuh, Splunk, Grafana, IRIS, MISP…). C'est l'étape la plus longue.</p>
+  <div class="expect">Le récapitulatif final « PLAY RECAP » indique <b>failed=0</b> et <b>unreachable=0</b> pour chaque machine.</div>
+  <div class="callout warn"><b class="t">Si une erreur arrête l'installation</b> : relancer simplement <code>.\lab.cmd provision</code> (tout est rejouable sans risque). Si la même erreur revient, envoyer à l'équipe le fichier <code>lab-installation.log</code> du Bureau.</div>
+</div>
+
+<div class="step" style="--c:#d97706"><h3><span class="b">4.5</span>Profil de mémoire</h3>
+  <table>
+    <tr><th>Profil</th><th>RAM utilisée par les 10 VMs</th><th>Pour quel PC</th></tr>
+    <tr><td><code>lite</code></td><td>≈ 18 Go</td><td>32 Go de RAM (choix de ce guide)</td></tr>
+    <tr><td><code>standard</code></td><td>≈ 27 Go</td><td>48 Go de RAM ou plus</td></tr>
+  </table>
+</div>
+
+<!-- ============================== 5. VÉRIFIER ============================== -->
+<div class="phase" style="--c:#e11d48"><span class="n">5</span><h2>Vérifier et ouvrir les interfaces</h2><span class="d">≈ 20 min</span></div>
+
+<div class="step" style="--c:#e11d48"><h3><span class="b">5.1</span>Vérification automatique de tout le laboratoire</h3>
+  <pre class="cmd">.\lab.cmd verify</pre>
+  <div class="expect">Toutes les vérifications passent : « PLAY RECAP » avec <b>failed=0</b>.</div>
+  <p>En cas d'échec, relancer seulement la partie concernée (Splunk peut demander 5 minutes après un démarrage) :</p>
+  <pre class="cmd">.\lab.cmd verify platform     <span class="c"># réseau, heure, pare-feu</span>
+.\lab.cmd verify mirroring    <span class="c"># la sonde voit le trafic</span>
+.\lab.cmd verify nids         <span class="c"># Suricata, Zeek</span>
+.\lab.cmd verify hids         <span class="c"># Wazuh, auditd</span>
+.\lab.cmd verify siem         <span class="c"># Splunk</span>
+.\lab.cmd verify dashboards   <span class="c"># Grafana</span>
+.\lab.cmd verify response     <span class="c"># IRIS, soc-responder</span>
+.\lab.cmd verify deception    <span class="c"># leurre Cowrie</span>
+.\lab.cmd verify cti          <span class="c"># MISP</span></pre>
+</div>
+
+<div class="step" style="--c:#e11d48"><h3><span class="b">5.2</span>Faire confiance au certificat du laboratoire, puis afficher les accès</h3>
+  <pre class="cmd">.\lab.cmd trust
+.\lab.cmd creds</pre>
+  <p><code>trust</code> : Windows demande de confirmer l'installation du certificat → <b>Oui</b>. Utiliser <b>Edge</b> ou <b>Chrome</b> (Firefox ignore ce certificat).</p>
+  <table class="urls">
+    <tr><th>Interface</th><th>Adresse</th><th>Utilisateur</th></tr>
+    <tr><td>Splunk</td><td><code>https://192.168.20.30:8000</code></td><td><code>admin</code></td></tr>
+    <tr><td>Grafana</td><td><code>https://192.168.20.40:3000</code></td><td><code>admin</code></td></tr>
+    <tr><td>DFIR-IRIS</td><td><code>https://192.168.20.50</code></td><td><code>administrator</code></td></tr>
+    <tr><td>MISP</td><td><code>https://192.168.20.60</code></td><td><code>admin@soc-lab.local</code></td></tr>
+  </table>
+  <p class="tight">Les mots de passe sont affichés par <code>.\lab.cmd creds</code> (générés sur ce PC, uniques).</p>
+</div>
+
+<div class="step" style="--c:#e11d48"><h3><span class="b">5.3</span>Prendre un instantané « propre »</h3>
+  <pre class="cmd">.\lab.cmd snapshot demo</pre>
+  <div class="expect">Un instantané « demo » existe pour chaque VM : retour possible à cet état à tout moment.</div>
+</div>
+
+<!-- ============================== 6. DÉMONTRER ============================== -->
+<div class="phase" style="--c:#c026d3"><span class="n">6</span><h2>Démontrer</h2><span class="d">la veille ≈ 1 h 30 · le jour J 15 min</span></div>
+
+<div class="step" style="--c:#c026d3"><h3><span class="b">6.1</span>La veille : campagne complète (registre des tests)</h3>
+  <pre class="cmd">.\lab.cmd attack all</pre>
+  <p>La commande isole elle-même le laboratoire (Internet coupé), prend un instantané, vérifie l'isolement, joue le scénario bénin puis les 14 scénarios d'attaque, et écrit les rapports.</p>
+  <div class="expect">Fichiers créés : <code>reports\register.md</code>, <code>reports\register.csv</code>, <code>reports\attack-navigator-layer.json</code> ; tableaux de bord Grafana remplis.</div>
+  <p>Enregistrer aussi une <b>vidéo de secours</b> d'une répétition : <code>Win</code> + <code>Alt</code> + <code>R</code> (Xbox Game Bar) démarre et arrête l'enregistrement.</p>
+</div>
+
+<div class="step" style="--c:#c026d3"><h3><span class="b">6.2</span>Le jour J : déroulé en 15 minutes</h3>
+  <p>Avant de commencer : ouvrir et se connecter à Splunk, Grafana (tableau <b>SOC - Vue d'ensemble</b>) et IRIS.</p>
+  <table class="demo">
+    <tr><th>Min</th><th>Commande / action</th><th>Ce que l'on montre</th></tr>
+    <tr><td>0–2</td><td>Ouvrir <code>config\lab.yml</code></td><td>Un seul fichier décrit les 10 VMs, les 3 réseaux et les flux autorisés.</td></tr>
+    <tr><td>2–3</td><td><code>.\lab.cmd isolate</code><br><code>.\lab.cmd verify isolation</code></td><td>« Laboratoire isolé : N machines vérifiées » ; preuve dans <code>reports\isolation\latest.json</code>.</td></tr>
+    <tr><td>3–5</td><td><code>.\lab.cmd attack S1 S2 --containment enabled</code></td><td>Scan de ports puis brute force SSH, en direct ; blocage automatique de Kali.</td></tr>
+    <tr><td>5–7</td><td>Grafana <b>SOC - Détection réseau (NIDS)</b> ; Splunk (recherche ①)</td><td>Alertes Suricata (signatures) et notices Zeek (comportement).</td></tr>
+    <tr><td>7–9</td><td>Splunk (recherches ② et ③)</td><td>La même attaque vue par le réseau ET par l'hôte (Wazuh), corrélation SOC-COR-01.</td></tr>
+    <tr><td>9–11</td><td>IRIS → <b>Alerts</b> ; Splunk (recherche ④) ; Grafana <b>SOC - Réponse (MTTD / MTTR)</b></td><td>Cas créé automatiquement, blocage audité, délais mesurés.</td></tr>
+    <tr><td>11–12</td><td><code>.\lab.cmd attack X9</code> ; Grafana <b>SOC - Déception et renseignement</b></td><td>L'attaquant tombe dans le leurre : identifiants essayés, commandes tapées.</td></tr>
+    <tr><td>12–14</td><td>Ouvrir <code>reports\register.md</code> ; charger la couche ATT&amp;CK (6.3)</td><td>Registre des tests généré, couverture MITRE ATT&amp;CK.</td></tr>
+    <tr><td>14–15</td><td><code>.\lab.cmd connect</code></td><td>Retour d'Internet (refusé tant qu'une attaque tourne).</td></tr>
+  </table>
+</div>
+
+<div class="step" style="--c:#c026d3"><h3><span class="b">6.3</span>Recherches Splunk à copier (menu <b>Search &amp; Reporting</b>, période « Last 60 minutes »)</h3>
+  <pre class="cmd"><span class="k">①</span> index=nids_suricata event_type=alert | stats count by signature
+<span class="k">①</span> index=nids_zeek sourcetype="zeek:notice" | stats count by note
+<span class="k">②</span> index=hids_wazuh rule_id=100100 | table _time src dest rule_id signature
+<span class="k">③</span> index=_audit action=alert_fired ss_name="SOC-*" | stats count by ss_name
+<span class="k">④</span> index=soar | table _time event_type src mode result mttr_s</pre>
+  <p><b>Couche ATT&amp;CK</b> : ouvrir <a href="https://mitre-attack.github.io/attack-navigator/">mitre-attack.github.io/attack-navigator</a> → <b>Open Existing Layer</b> → <b>Upload from local</b> → choisir <code>reports\attack-navigator-layer.json</code>.</p>
+</div>
+
+<div class="step" style="--c:#c026d3"><h3><span class="b">6.4</span>Si quelque chose se passe mal pendant la démonstration</h3>
+  <pre class="cmd">.\lab.cmd restore demo</pre>
+  <p>Revient à l'état « propre » de l'étape 5.3 (≈ 5 min), puis reprendre à la ligne « 2–3 » du déroulé.</p>
+</div>
+
+<!-- ============================== 7. ARRÊTER ============================== -->
+<div class="phase" style="--c:#475569"><span class="n">7</span><h2>Arrêter, reprendre, terminer</h2><span class="d">≈ 5 min</span></div>
+
+<div class="two">
+  <div class="card"><h4>{{ icon("plug", 16, "#475569") }} Arrêter et reprendre</h4>
+    <pre class="cmd">.\lab.cmd halt     <span class="c"># éteint les VMs</span>
+.\lab.cmd up       <span class="c"># les rallume (même profil)</span>
+.\lab.cmd status   <span class="c"># état des VMs</span></pre>
+    <p>Après un redémarrage, attendre 5 minutes que Splunk soit prêt.</p>
+  </div>
+  <div class="card"><h4>{{ icon("check", 16, "#475569") }} Fin du projet</h4>
+    <pre class="cmd">.\lab.cmd untrust   <span class="c"># retire le certificat</span>
+.\lab.cmd destroy   <span class="c"># supprime les VMs</span></pre>
+    <p>Puis supprimer les dossiers <code>soc-lab</code>, <code>lab-store</code> et <code>vagrant.d</code>, et désinstaller VMware, Vagrant et Vagrant VMware Utility si besoin.</p>
+  </div>
+</div>
+
+<!-- ============================== DÉPANNAGE ============================== -->
+<h3 class="sec" style="margin-top:8mm">{{ icon("terminal", 18, "#e11d48") }} En cas de problème</h3>
+<table class="trouble">
+  <tr><th>Symptôme</th><th>Solution</th></tr>
+  <tr><td>« Vagrant introuvable »</td><td>Fermer et rouvrir le terminal ; sinon réinstaller Vagrant (2.3) et redémarrer.</td></tr>
+  <tr><td>« VAGRANT_HOME pointe vers C: »</td><td>Normal si le PC n'a que C: : utiliser <code>.\lab.cmd init --allow-c</code>.</td></tr>
+  <tr><td>« Magasin d'artefacts incomplet »</td><td><code>.\lab.cmd store fetch</code> (ou <code>store import</code>), puis <code>.\lab.cmd store verify</code>.</td></tr>
+  <tr><td>Une VM reste bloquée au démarrage (« Waiting for machine to boot »)</td><td>Vérifier la virtualisation (1.1) et que Docker Desktop est fermé ; puis <code>.\lab.cmd halt</code> et <code>.\lab.cmd up</code>.</td></tr>
+  <tr><td>« failed=1 » à la fin de <code>provision</code></td><td>Relancer <code>.\lab.cmd provision</code>. Si l'erreur revient, noter le nom de la tâche en rouge et envoyer <code>lab-installation.log</code>.</td></tr>
+  <tr><td>Le navigateur affiche une alerte de certificat</td><td><code>.\lab.cmd trust</code>, puis fermer et rouvrir Edge ou Chrome.</td></tr>
+  <tr><td>Une page web ne répond pas</td><td><code>.\lab.cmd status</code> : la VM doit être « running » ; attendre 5 min après un démarrage.</td></tr>
+  <tr><td><code>attack</code> refuse : « isolement non vérifié »</td><td>Une VM ne répond pas : <code>.\lab.cmd status</code>, la démarrer, puis relancer la commande.</td></tr>
+  <tr><td><code>connect</code> refuse : « campagne d'attaque en cours »</td><td>Attendre la fin de <code>attack</code>. Si aucune attaque ne tourne (PC redémarré pendant une attaque) : supprimer le fichier <code>.lab\attack.lock</code>, puis <code>.\lab.cmd connect</code>.</td></tr>
+  <tr><td>PC lent, mémoire saturée</td><td>Fermer les autres applications ; rester en profil <code>lite</code>.</td></tr>
+</table>
+
+<!-- ============================== AIDE-MÉMOIRE ============================== -->
+<h3 class="sec" style="margin-top:8mm; break-before: page">{{ icon("list", 18, "#6366f1") }} Aide-mémoire des commandes</h3>
+<table class="cheat">
+  <tr><th>Commande</th><th>Rôle</th></tr>
+  <tr><td><code>.\lab.cmd init</code></td><td>Vérifie le PC, crée la clé SSH du laboratoire</td></tr>
+  <tr><td><code>.\lab.cmd store fetch | verify</code></td><td>Télécharge / vérifie les images et paquets</td></tr>
+  <tr><td><code>.\lab.cmd store export | import &lt;dossier&gt;</code></td><td>Copie le magasin vers / depuis une clé USB</td></tr>
+  <tr><td><code>.\lab.cmd up --profile lite</code></td><td>Crée ou démarre les VMs</td></tr>
+  <tr><td><code>.\lab.cmd provision</code></td><td>Installe et configure tout le laboratoire (rejouable)</td></tr>
+  <tr><td><code>.\lab.cmd verify [partie]</code></td><td>Vérifications automatiques</td></tr>
+  <tr><td><code>.\lab.cmd creds</code> · <code>trust</code> · <code>untrust</code></td><td>Accès aux interfaces web, certificat du laboratoire</td></tr>
+  <tr><td><code>.\lab.cmd isolate</code> · <code>connect</code></td><td>Coupe / rétablit Internet pour toutes les VMs</td></tr>
+  <tr><td><code>.\lab.cmd attack S1 S2 [--containment enabled]</code></td><td>Joue des scénarios d'attaque (isolement automatique)</td></tr>
+  <tr><td><code>.\lab.cmd attack all</code></td><td>Campagne complète et rapports</td></tr>
+  <tr><td><code>.\lab.cmd report</code></td><td>Régénère le registre depuis la dernière campagne</td></tr>
+  <tr><td><code>.\lab.cmd snapshot | restore &lt;nom&gt;</code></td><td>Instantané / retour arrière de toutes les VMs</td></tr>
+  <tr><td><code>.\lab.cmd halt</code> · <code>status</code> · <code>destroy</code></td><td>Éteindre · état · supprimer les VMs</td></tr>
+</table>
+
+<h3 class="sec" style="margin-top:7mm">{{ icon("flame", 18, "#f43f5e") }} Scénarios d'attaque disponibles</h3>
+<table>
+  <tr><th>Id</th><th>Scénario</th><th>Id</th><th>Scénario</th></tr>
+  {% for row in scenario_pairs %}
+  <tr><td><code>{{ row[0].id }}</code></td><td>{{ row[0].name }}</td>
+      <td>{% if row[1] %}<code>{{ row[1].id }}</code>{% endif %}</td><td>{% if row[1] %}{{ row[1].name }}{% endif %}</td></tr>
+  {% endfor %}
+</table>
+
+</body>
+</html>

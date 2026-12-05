@@ -1,0 +1,70 @@
+/* Styles communs aux deux documents PDF (impression A4 par Edge sans interface). */
+:root {
+  --ink: #0f172a;
+  --text: #1e293b;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --soft: #f1f5f9;
+  --paper: #ffffff;
+  --indigo: #6366f1;
+  --violet: #8b5cf6;
+  --blue: #3b82f6;
+  --sky: #0ea5e9;
+  --cyan: #06b6d4;
+  --teal: #14b8a6;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+  --orange: #f97316;
+  --rose: #f43f5e;
+  --pink: #ec4899;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: var(--paper); color: var(--text); }
+body { font-family: var(--sans); font-size: 10.5pt; line-height: 1.5; }
+h1, h2, h3, h4 { font-family: var(--display); color: var(--ink); margin: 0; line-height: 1.2; }
+p { margin: 0 0 6pt; }
+a { color: var(--blue); text-decoration: none; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+:not(pre) > code {
+  background: var(--soft); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px;
+  color: #334155; white-space: nowrap;
+}
+.ico { display: inline-block; vertical-align: -3px; }
+svg.diagram { width: 100%; height: auto; display: block; }
+
+/* Pastilles */
+.chip {
+  display: inline-block; font-size: 8.5pt; font-weight: 650; padding: 1px 8px; border-radius: 99px;
+  background: color-mix(in srgb, var(--c, var(--indigo)) 14%, white); color: var(--c, var(--indigo));
+  white-space: nowrap;
+}
+.chip.solid { background: var(--c, var(--indigo)); color: white; }
+
+/* Encadrés */
+.callout {
+  border-radius: 10px; padding: 8pt 11pt; margin: 7pt 0; font-size: 10pt;
+  background: color-mix(in srgb, var(--c, var(--blue)) 8%, white);
+  border: 1px solid color-mix(in srgb, var(--c, var(--blue)) 30%, white);
+  border-left: 4px solid var(--c, var(--blue));
+  break-inside: avoid;
+}
+.callout b.t { color: var(--c, var(--blue)); }
+.callout.warn { --c: var(--amber); }
+.callout.danger { --c: var(--rose); }
+.callout.ok { --c: var(--emerald); }
+.callout.info { --c: var(--blue); }
+
+/* Tableaux */
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 9.5pt; }
+th {
+  text-align: left; font-weight: 700; color: var(--ink); background: var(--soft);
+  padding: 5pt 7pt; border-bottom: 1px solid var(--line);
+}
+th:first-child { border-top-left-radius: 8px; }
+th:last-child { border-top-right-radius: 8px; }
+td { padding: 5pt 7pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr { break-inside: avoid; }

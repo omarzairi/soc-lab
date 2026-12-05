@@ -24,3 +24,6 @@ __pycache__/
 *.box
 *.deb
 
+
+# HTML intermédiaire des PDF (régénéré par docs/pdf/src/build.py)
+docs/pdf/src/build/

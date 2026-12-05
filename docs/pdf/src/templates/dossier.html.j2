@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Laboratoire SOC — Dossier de présentation</title>
+<style>
+{{ base_css }}
+@page { size: A4 landscape; margin: 0; }
+body { counter-reset: pg; font-size: 10pt; }
+.page { width: 297mm; height: 210mm; padding: 11mm 15mm 9mm; position: relative; overflow: hidden;
+  break-after: page; display: flex; flex-direction: column; counter-increment: pg; }
+.page:last-child { break-after: auto; }
+.page::after { content: counter(pg); position: absolute; right: 15mm; bottom: 6mm; font-size: 8pt; color: #94a3b8; }
+.page::before { content: "Laboratoire SOC · Dossier de présentation"; position: absolute; left: 15mm; bottom: 6mm; font-size: 8pt; color: #94a3b8; }
+.head { margin-bottom: 4mm; }
+.kicker { font-size: 8.5pt; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--c, var(--indigo)); }
+.head h2 { font-size: 21pt; font-weight: 800; letter-spacing: -0.01em; margin-top: 1mm; }
+.head p { color: var(--muted); font-size: 10.5pt; margin-top: 1.5mm; max-width: 230mm; }
+.grow svg.diagram { max-height: 146mm; }
+.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.row { display: grid; gap: 5mm; }
+.box { border: 1px solid var(--line); border-radius: 14px; padding: 4mm 5mm; background: white; break-inside: avoid; }
+.box h4 { font-size: 11pt; margin-bottom: 1.5mm; display: flex; gap: 2mm; align-items: center; color: var(--c, var(--ink)); }
+.box ul { margin: 0; padding-left: 13pt; }
+.box li { margin: 1pt 0; }
+.legend { display: flex; gap: 6mm; flex-wrap: wrap; margin-top: 3mm; font-size: 9pt; color: var(--muted); }
+.legend span { display: inline-flex; gap: 1.5mm; align-items: center; }
+.legend i { width: 9mm; height: 3px; border-radius: 3px; background: var(--c); display: inline-block; }
+
+/* Couverture */
+.cover { color: white; padding: 18mm 20mm; justify-content: space-between;
+  background: radial-gradient(90% 90% at 100% 0%, #4c1d95 0%, transparent 55%),
+              radial-gradient(70% 80% at 0% 100%, #0e7490 0%, transparent 60%),
+              radial-gradient(50% 60% at 60% 60%, #1e1b4b 0%, transparent 70%), #070b18; }
+.cover::before, .cover::after { color: transparent; }
+.cover .kicker { color: #a5b4fc; }
+.cover h1 { color: white; font-size: 48pt; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; margin-top: 6mm; }
+.cover h1 span { color: #67e8f9; }
+.cover .sub { color: #cbd5e1; font-size: 13pt; margin-top: 5mm; max-width: 170mm; }
+.cover .logos { display: flex; gap: 3mm; flex-wrap: nowrap; }
+.cover .logo { width: 14mm; height: 14mm; border-radius: 12px; background: rgba(255,255,255,.95); display: grid; place-items: center; }
+.cover .foot { display: flex; justify-content: space-between; align-items: end; color: #94a3b8; font-size: 9.5pt; }
+.cover .lots { display: flex; gap: 2mm; }
+.cover .lots b { width: 9mm; height: 9mm; border-radius: 8px; display: grid; place-items: center; font-size: 9pt; color: white; background: var(--c); }
+
+/* Chiffres et lots */
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3.5mm; }
+.stat { border-radius: 14px; padding: 3.5mm 4mm; background: color-mix(in srgb, var(--c) 9%, white); border: 1px solid color-mix(in srgb, var(--c) 25%, white); }
+.stat b { display: block; font-family: var(--display); font-size: 21pt; font-weight: 800; color: var(--c); line-height: 1.05; }
+.stat span { font-size: 8.8pt; color: #334155; }
+.lots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5mm; }
+.lot { display: flex; gap: 3mm; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 3mm 4mm; background: white; }
+.lot .n { flex: none; width: 11mm; height: 11mm; border-radius: 10px; background: var(--c); color: white; display: grid; place-items: center; font-weight: 800; font-size: 11pt; }
+.lot h5 { margin: 0; font-size: 10.5pt; color: var(--ink); }
+.lot p { margin: 0; font-size: 8.8pt; color: var(--muted); }
+.lot .ext { font-size: 7.5pt; font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
+
+/* Matrice */
+.matrix td, .matrix th { padding: 3.2pt 6pt; font-size: 9pt; }
+.matrix td.dot { text-align: center; }
+.matrix .d { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
+.matrix td code { font-size: 8.5pt; }
+.matrix tr.sep td { border-top: 2px solid #cbd5e1; }
+.tech { display: inline-block; font-family: var(--mono); font-size: 7.8pt; color: #9f1239; background: #fff1f2; border-radius: 5px; padding: 0 4px; margin: 0 2px 1px 0; }
+
+/* Outils */
+.tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3mm; }
+.tool { border: 1px solid var(--line); border-radius: 14px; padding: 3mm; background: white; display: flex; flex-direction: column; gap: 1mm; }
+.tool .t { display: flex; align-items: center; gap: 2mm; }
+.tool .tile { width: 9.5mm; height: 9.5mm; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 13%, white); flex: none; }
+.tool h5 { margin: 0; font-size: 9.8pt; color: var(--ink); line-height: 1.15; }
+.tool .v { font-family: var(--mono); font-size: 7.8pt; color: var(--muted); }
+.tool p { margin: 0; font-size: 8.4pt; color: #334155; line-height: 1.35; }
+.tool .w { margin-top: auto; display: flex; gap: 1mm; flex-wrap: wrap; }
+
+/* Démonstration */
+.timeline { display: flex; height: 15mm; border-radius: 12px; overflow: hidden; margin: 2mm 0 1mm; }
+.timeline div { display: grid; place-items: center; color: white; font-size: 8.5pt; font-weight: 700; background: var(--c); border-right: 2px solid white; text-align: center; line-height: 1.15; }
+.ticks { display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
+.roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+.role { border-radius: 14px; padding: 4mm; background: color-mix(in srgb, var(--c) 7%, white); border: 1px solid color-mix(in srgb, var(--c) 28%, white); }
+.role .who { display: flex; align-items: center; gap: 2.5mm; margin-bottom: 2mm; }
+.role .who b { width: 10mm; height: 10mm; border-radius: 50%; background: var(--c); color: white; display: grid; place-items: center; font-size: 13pt; }
+.role h4 { margin: 0; font-size: 11pt; }
+.role .l { font-size: 8.5pt; color: var(--c); font-weight: 700; }
+.role ul { margin: 0; padding-left: 12pt; font-size: 9pt; }
+
+/* Q&R, glossaire */
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 7mm; }
+.q { break-inside: avoid; }
+.q h5 { margin: 0 0 .8mm; font-size: 11pt; color: var(--ink); display: flex; gap: 2mm; }
+.q h5::before { content: "Q"; flex: none; width: 5.5mm; height: 5.5mm; border-radius: 6px; background: var(--indigo); color: white; display: grid; place-items: center; font-size: 8pt; }
+.q p { margin: 0 0 0 7.5mm; font-size: 10pt; color: #334155; line-height: 1.4; }
+.gloss { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5.5mm 7mm; }
+.gloss div { border-left: 3px solid var(--c, var(--indigo)); padding-left: 3mm; }
+.gloss b { color: var(--ink); font-size: 11.5pt; }
+.gloss p { margin: .8mm 0 0; font-size: 10pt; color: #475569; line-height: 1.35; }
+</style>
+</head>
+<body>
+
+<!-- 1. Couverture -->
+<section class="page cover">
+  <div>
+    <div class="kicker">ENICarthage · 3ᵉ année Informatique · Projet de cybersécurité</div>
+    <h1>Laboratoire <span>SOC</span><br>automatisé</h1>
+    <p class="sub">Attaquer, détecter, répondre et mesurer, dans un laboratoire isolé que l'on reconstruit en une commande.</p>
+  </div>
+  <div class="logos">
+    {% for name in ["vmware", "vagrant", "ansible", "kalilinux", "suricata", "zeek", "wazuh", "splunk", "grafana", "iris", "fastapi", "cowrie", "misp", "githubactions"] %}
+    <div class="logo">{{ icon(name, 30) }}</div>
+    {% endfor %}
+  </div>
+  <div class="foot">
+    <div>Dossier de présentation du projet<br>Équipe de 4 · socle du cahier des charges (lots 1 à 6) + 3 extensions (lots 7 à 9)</div>
+    <div class="lots">
+      {% for lot in lots %}<b style="--c:{{ lot.color }}">{{ lot.n }}</b>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- 2. Le projet en une page -->
+<section class="page">
+  <div class="head"><div class="kicker">01 · Vue d'ensemble</div><h2>Le projet en une page</h2>
+  <p>Un centre opérationnel de sécurité (SOC) miniature : un attaquant, des cibles, des capteurs réseau et hôte, un SIEM, des tableaux de bord, une réponse automatisée. Tout est décrit en code et vérifié automatiquement.</p></div>
+  <div class="grow" style="justify-content:flex-start; gap:4.5mm">
+    {{ diagrams.pillars }}
+    <div class="stats">
+      <div class="stat" style="--c:#6366f1"><b>10</b><span>machines virtuelles, 3 réseaux</span></div>
+      <div class="stat" style="--c:#f43f5e"><b>14</b><span>scénarios d'attaque + 1 bénin</span></div>
+      <div class="stat" style="--c:#06b6d4"><b>39</b><span>règles maison : 12 Suricata, 5 Zeek, 17 Wazuh, 5 Sigma</span></div>
+      <div class="stat" style="--c:#f59e0b"><b>24</b><span>recherches Splunk (alertes, corrélations, rapports)</span></div>
+      <div class="stat" style="--c:#10b981"><b>43</b><span>correspondances MITRE ATT&amp;CK</span></div>
+      <div class="stat" style="--c:#8b5cf6"><b>200+</b><span>tests automatisés, 4 jobs d'intégration continue</span></div>
+    </div>
+    <div class="lots">
+      {% for lot in lots %}
+      <div class="lot" style="--c:{{ lot.color }}"><span class="n">{{ lot.n }}</span>
+        <div>{% if lot.ext %}<div class="ext">extension</div>{% endif %}<h5>{{ lot.title }}</h5><p>{{ lot.tools }}</p></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- 3. Architecture -->
+<section class="page">
+  <div class="head" style="--c:#3b82f6"><div class="kicker">02 · Architecture</div><h2>10 machines virtuelles, 3 réseaux séparés</h2>
+  <p>Le réseau surveillé (attaque) n'a aucune adresse sur l'hôte ; le réseau SOC transporte les journaux ; le réseau d'administration sert à Ansible. Le NAT ne sert qu'à l'installation.</p></div>
+  <div class="grow">{{ diagrams.architecture }}
+    <div class="legend">
+      <span><i style="--c:#f43f5e"></i>192.168.10.x surveillé</span>
+      <span><i style="--c:#3b82f6"></i>192.168.20.x SOC</span>
+      <span><i style="--c:#8b5cf6"></i>192.168.99.x administration</span>
+      <span>Puces : fin de l'adresse IP de chaque machine</span>
+      <span><b class="chip solid" style="--c:#6366f1">L2</b> lot du cahier des charges</span>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Flux -->
+<section class="page">
+  <div class="head" style="--c:#f59e0b"><div class="kicker">03 · Données</div><h2>De l'attaque à l'écran</h2>
+  <p>Chaque capteur produit du JSON ; des forwarders Splunk l'envoient en TLS mutuel ; l'application TA-soc-lab normalise les champs (src, dest, signature…) pour que toutes les recherches parlent la même langue.</p></div>
+  <div class="grow">{{ diagrams.data_flow }}</div>
+</section>
+
+<!-- 5. Automatisation -->
+<section class="page">
+  <div class="head" style="--c:#6366f1"><div class="kicker">04 · Automatisation (lot 1)</div><h2>Une commande reconstruit tout le laboratoire</h2>
+  <p>L'hôte ne reçoit que VMware et Vagrant. Ansible, épinglé à une version précise, s'exécute sur le contrôleur et configure chaque VM par le réseau d'administration.</p></div>
+  <div class="grow" style="gap:5mm">{{ diagrams.automation }}
+    <div class="box"><h4>{{ icon("ansible", 16) }} 25 rôles Ansible, regroupés par lot</h4>
+      <div style="display:flex; flex-wrap:wrap; gap:1.6mm">
+        {% for lot, roles in roles_by_lot %}{% for r in roles %}<span class="chip" style="--c:{{ lot.color }}">{{ r }}</span>{% endfor %}{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Sécurité des attaques -->
+<section class="page">
+  <div class="head" style="--c:#f43f5e"><div class="kicker">05 · Sécurité (cahier § 4.7)</div><h2>Aucune attaque sans isolement prouvé</h2>
+  <p>« lab attack » enchaîne toujours les mêmes étapes ; le code refuse d'attaquer s'il ne peut pas prouver que le laboratoire est coupé d'Internet.</p></div>
+  <div class="grow" style="gap:5mm">{{ diagrams.attack_chain }}
+    <div class="row" style="grid-template-columns: repeat(3, 1fr)">
+      <div class="box" style="--c:#10b981"><h4>{{ icon("check", 16, "#10b981") }} Fermé par défaut</h4><ul>
+        <li>VM injoignable, NAT actif, route par défaut : échec</li>
+        <li>Preuve de moins de 15 min, jamais datée du futur</li>
+        <li>Instantané de moins de 12 h obligatoire</li></ul></div>
+      <div class="box" style="--c:#f43f5e"><h4>{{ icon("target", 16, "#f43f5e") }} Scénarios bornés</h4><ul>
+        <li>Cibles : les seules VMs du réseau surveillé</li>
+        <li>Ni masque, ni plage, ni URL externe</li>
+        <li>Inondation limitée (hping3 : 1000 paquets max)</li></ul></div>
+      <div class="box" style="--c:#8b5cf6"><h4>{{ icon("lock", 16, "#8b5cf6") }} Verrou de campagne</h4><ul>
+        <li><code>.lab/attack.lock</code> bloque lab connect</li>
+        <li>Revérifié juste avant de rouvrir le NAT</li>
+        <li>Campagne toujours archivée, même interrompue</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Matrice des détections -->
+<section class="page">
+  <div class="head" style="--c:#06b6d4"><div class="kicker">06 · Détections</div><h2>Chaque attaque, ses techniques et qui la voit</h2>
+  <p>Ce que le lanceur purple team mesure à chaque campagne : pour chaque scénario, les détections attendues et l'outil qui doit les produire.</p></div>
+  <div class="grow" style="justify-content:flex-start">
+    <table class="matrix">
+      <tr><th>Id</th><th>Scénario</th><th>Techniques ATT&amp;CK</th>
+        {% for s in sources %}<th style="text-align:center">{{ icon(s.icon, 15) }}<br><span style="font-size:7.5pt">{{ s.label }}</span></th>{% endfor %}</tr>
+      {% for sc in scenarios %}
+      <tr {% if sc.id == "X1" %}class="sep"{% endif %}><td><code>{{ sc.id }}</code></td><td>{{ sc.name }}</td>
+        <td>{% for t in sc.techniques %}<span class="tech">{{ t }}</span>{% endfor %}</td>
+        {% for s in sources %}<td class="dot">{% if s.key in sc.sources %}<span class="d" style="--c:{{ s.color }}"></span>{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+    <div class="row" style="grid-template-columns: repeat(3, 1fr); margin-top: 5mm">
+      <div class="box" style="--c:#06b6d4"><h4>{{ icon("gauge", 16, "#06b6d4") }} Ce qui est mesuré</h4>Après chaque scénario, le lanceur interroge Splunk pour chaque détection attendue : <b>délai de détection</b> (1er événement − début de l'attaque) et <b>latence d'ingestion</b>.</div>
+      <div class="box" style="--c:#10b981"><h4>{{ icon("check", 16, "#10b981") }} Faux positifs</h4>Le scénario <b>bénin</b> (navigation et SSH légitimes) est joué en premier : toute alerte du SOC pendant ce scénario est comptée comme faux positif.</div>
+      <div class="box" style="--c:#f43f5e"><h4>{{ icon("attack", 16, "#f43f5e") }} Résultat</h4>Registre des tests (Markdown et CSV) et couche <b>ATT&amp;CK Navigator</b> : chaque technique est colorée selon qu'elle a été détectée ou non.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Réponse -->
+<section class="page">
+  <div class="head" style="--c:#8b5cf6"><div class="kicker">07 · Réponse automatisée (lot 7)</div><h2>De l'alerte au blocage, en quelques secondes</h2>
+  <p>soc-responder (service maison, FastAPI) reçoit les alertes Splunk, applique des garde-fous, ouvre un cas dans DFIR-IRIS et fait bloquer l'attaquant par Wazuh pendant 300 s.</p></div>
+  <div class="grow">{{ diagrams.response }}</div>
+</section>
+
+<!-- 9. Déception et CTI -->
+<section class="page">
+  <div class="head" style="--c:#ec4899"><div class="kicker">08 · Déception et renseignement (lot 9)</div><h2>Des pièges sans faux positifs, des indicateurs partagés</h2>
+  <p>Personne n'a de raison légitime de toucher au leurre ou aux jetons pièges : chaque interaction est une alerte fiable. MISP diffuse les indicateurs connus vers tous les capteurs.</p></div>
+  <div class="grow">{{ diagrams.deception }}</div>
+</section>
+
+<!-- 10. Purple team et CI -->
+<section class="page">
+  <div class="head" style="--c:#8b5cf6"><div class="kicker">09 · Purple team et qualité (lot 8)</div><h2>Mesurer la détection, vérifier chaque changement</h2>
+  <p>Le lanceur rejoue les attaques et mesure ce que le SOC a vu, et en combien de temps. L'intégration continue rejoue les règles sur des captures réseau et des journaux à chaque modification.</p></div>
+  <div class="grow">{{ diagrams.purple }}</div>
+</section>
+
+<!-- 11. Outils -->
+<section class="page">
+  <div class="head" style="--c:#14b8a6"><div class="kicker">10 · Outils</div><h2>Les outils et leur rôle</h2>
+  <p>Versions épinglées : le même laboratoire se reconstruit à l'identique sur n'importe quel PC.</p></div>
+  <div class="grow">
+    <div class="tools">
+      {% for t in tools %}
+      <div class="tool" style="--c:{{ t.color }}">
+        <div class="t"><div class="tile">{{ icon(t.icon, 20) }}</div><div><h5>{{ t.name }}</h5><div class="v">{{ t.version }}</div></div></div>
+        <p>{{ t.role }}</p>
+        <div class="w"><span class="chip" style="--c:{{ t.color }}">{{ t.where }}</span><span class="chip" style="--c:#64748b">{{ t.lot }}</span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- 12. Démonstration -->
+<section class="page">
+  <div class="head" style="--c:#c026d3"><div class="kicker">11 · Soutenance</div><h2>Qui présente quoi, en 15 minutes</h2>
+  <p>Chaque membre présente sa partie avec une action en direct ; les fiches de <code>docs/fr/composants/</code> détaillent chaque outil.</p></div>
+  <div class="grow" style="justify-content:flex-start; gap:5mm">
+    <div>
+      <div class="timeline">
+        <div style="flex:3; --c:#6366f1">A · architecture<br>et isolement</div>
+        <div style="flex:2; --c:#f43f5e">D · attaque<br>en direct</div>
+        <div style="flex:2; --c:#06b6d4">B · réseau<br>Suricata, Zeek</div>
+        <div style="flex:2; --c:#f59e0b">C · hôte et<br>corrélation</div>
+        <div style="flex:2; --c:#8b5cf6">D · réponse<br>IRIS, MTTR</div>
+        <div style="flex:2; --c:#6366f1">A · registre<br>et ATT&amp;CK</div>
+        <div style="flex:2; --c:#64748b">tous<br>questions</div>
+      </div>
+      <div class="ticks">{% for m in range(0, 16) %}<div>{{ m }}′</div>{% endfor %}</div>
+    </div>
+    <div class="roles">
+      <div class="role" style="--c:#6366f1"><div class="who"><b>A</b><div><h4>Plateforme</h4><div class="l">lots 1 et 6</div></div></div><ul>
+        <li><code>config/lab.yml</code>, Vagrant, Ansible</li><li>3 réseaux, pare-feu nftables, AC TLS</li><li>isolement et preuve JSON</li><li>registre L4, couche ATT&amp;CK</li></ul></div>
+      <div class="role" style="--c:#06b6d4"><div class="who"><b>B</b><div><h4>Détection réseau</h4><div class="l">lots 2 et 5</div></div></div><ul>
+        <li>Suricata : signatures, ET Open + 12 règles</li><li>Zeek : scan, brute force, attaques web</li><li>miroir du trafic vers la sonde</li><li>tableaux de bord Grafana</li></ul></div>
+      <div class="role" style="--c:#f59e0b"><div class="who"><b>C</b><div><h4>Hôte et SIEM</h4><div class="l">lots 3 et 4</div></div></div><ul>
+        <li>Wazuh, auditd, intégrité des fichiers</li><li>17 règles maison (100100…)</li><li>Splunk : index, normalisation</li><li>corrélations et score de risque</li></ul></div>
+      <div class="role" style="--c:#8b5cf6"><div class="who"><b>D</b><div><h4>Extensions</h4><div class="l">lots 7, 8 et 9</div></div></div><ul>
+        <li>attaque en direct (S1, S2)</li><li>soc-responder, IRIS, blocage</li><li>leurre Cowrie, jetons pièges, MISP</li><li>purple team, CI, Sigma</li></ul></div>
+    </div>
+    <div class="row" style="grid-template-columns: 1.3fr 1fr">
+    <div class="box" style="--c:#6366f1"><h4>{{ icon("flame", 16, "#6366f1") }} Les 4 idées à faire passer</h4><ul>
+      <li><b>Reproductible</b> : une commande reconstruit le même laboratoire sur n'importe quel PC.</li>
+      <li><b>Sûr</b> : aucune attaque sans preuve d'isolement, vérifiée avant chaque scénario.</li>
+      <li><b>Complet</b> : réseau, hôte, leurre, renseignement et réponse automatisée.</li>
+      <li><b>Mesuré</b> : délais de détection, MTTR et couverture ATT&amp;CK chiffrés.</li></ul></div>
+    <div class="box" style="--c:#c026d3"><h4>{{ icon("camera", 16, "#c026d3") }} Préparation</h4>
+      La veille : <code>lab verify</code>, <code>lab snapshot demo</code>, <code>lab attack all</code> (registre complet), vidéo de secours. Le jour J : <code>lab attack S1 S2 --containment enabled</code> en direct ; en cas de souci, <code>lab restore demo</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. Questions -->
+<section class="page">
+  <div class="head" style="--c:#6366f1"><div class="kicker">12 · Préparer les questions</div><h2>Questions probables du jury</h2></div>
+  <div class="grow" style="justify-content:flex-start">
+    <div class="qa">
+      {% for q, a in questions %}<div class="q"><h5>{{ q }}</h5><p>{{ a }}</p></div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- 14. Glossaire -->
+<section class="page">
+  <div class="head" style="--c:#14b8a6"><div class="kicker">13 · Vocabulaire</div><h2>Glossaire</h2></div>
+  <div class="grow" style="justify-content:flex-start">
+    <div class="gloss">
+      {% for term, color, text in glossary %}<div style="--c:{{ color }}"><b>{{ term }}</b><p>{{ text }}</p></div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
