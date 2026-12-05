@@ -19,7 +19,7 @@ et cocher. En cas d'échec : noter le message, corriger, `lab provision --tags <
 
 ## 1. Plateforme (lot 1)
 
-- [ ] `.\lab.cmd up --profile full` (contrôleur en dernier, puis Ansible).
+- [ ] `.\lab.cmd up --profile full` (contrôleur en dernier), puis `.\lab.cmd provision` (Ansible).
 - [ ] **Segment surveillé** (ADR-001) : dans VMware, kali/target/sensor/decoy ont
       une carte sur un « LAN segment » ; aucune adresse 192.168.10.x sur l'hôte.
 - [ ] **Ordre des cartes** : sur kali, target et sensor, `ip -br link` montre la

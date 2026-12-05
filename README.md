@@ -36,7 +36,7 @@ a détecté en rejouant des attaques réelles depuis Kali Linux.
 | **Lot 7 — Réponse automatisée** | une alerte Splunk ouvre un cas dans DFIR-IRIS et bloque l'attaquant via Wazuh, avec garde-fous |
 | **Lot 8 — Validation continue** | les attaques sont du code : délais de détection mesurés, couche ATT&CK Navigator, tests en CI |
 | **Lot 9 — Déception et renseignement** | leurre SSH Cowrie, jetons pièges, MISP qui alimente Suricata, Zeek et Splunk |
-| **Automatisation** | Vagrant + Ansible : `lab up` construit tout, `lab attack all` produit le registre des tests |
+| **Automatisation** | Vagrant + Ansible : `lab up` puis `lab provision` construisent tout, `lab attack all` produit le registre des tests |
 | **Portabilité** | seul prérequis : un hyperviseur et Vagrant ; images et paquets épinglés et vérifiés |
 
 Documents de référence : [cahier des charges](Cahier_des_charges_Projet_SOC_3INFO.pdf) ·
@@ -126,7 +126,8 @@ Installation détaillée : [`docs/fr/installation-hote.md`](docs/fr/installation
 ```powershell
 .\lab.cmd init                    # vérifie l'hôte, crée la clé SSH du laboratoire
 .\lab.cmd store fetch             # télécharge les images et paquets épinglés (~10 Go, une seule fois)
-.\lab.cmd up --profile full       # crée et configure toutes les machines
+.\lab.cmd up --profile full       # crée les machines virtuelles
+.\lab.cmd provision               # installe et configure tout le laboratoire (Ansible)
 .\lab.cmd verify                  # vérifie automatiquement tout le laboratoire
 .\lab.cmd attack all              # isole, prend un instantané, attaque, mesure, rapporte
 .\lab.cmd creds                   # adresses et identifiants des interfaces web
@@ -152,7 +153,7 @@ installer le laboratoire sur un autre PC sans tout retélécharger.
 |---|---|
 | `lab init` | contrôle des prérequis, clé SSH, état local `.lab/` (hors Git) |
 | `lab store fetch \| verify \| export \| import` | magasin d'images et de paquets épinglés, vérifiés par somme de contrôle |
-| `lab up [--profile p] [--only vm1,vm2]` | création et configuration des VMs (relançable sans risque) |
+| `lab up [--profile p] [--only vm1,vm2]` | création ou démarrage des VMs (relançable sans risque) |
 | `lab provision [--tags lot]` | relance la configuration de tout ou partie du laboratoire |
 | `lab verify [isolation \| lot]` | vérifications automatiques ; `isolation` écrit une preuve JSON |
 | `lab isolate` / `lab connect` | coupe / rétablit l'accès Internet (NAT) de toutes les VMs |
