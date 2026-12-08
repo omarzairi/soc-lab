@@ -201,7 +201,8 @@ TOC = [
     ("8", "Réponse automatisée", 12, "#8b5cf6"),
     ("9", "Déception et renseignement", 13, "#ec4899"),
     ("10", "Purple team et qualité", 14, "#a855f7"),
-    ("", "Conclusion et perspectives", 15, "#10b981"),
+    ("11", "Résultats obtenus", 15, "#10b981"),
+    ("", "Conclusion et perspectives", 16, "#10b981"),
 ]
 
 REFERENCES = [
