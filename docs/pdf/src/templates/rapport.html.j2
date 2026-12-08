@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport de projet — Laboratoire SOC</title>
+<style>
+{{ base_css }}
+@page { size: A4; margin: 0; }
+body { counter-reset: pg; font-size: 10pt; }
+.page { width: 210mm; height: 297mm; padding: 15mm 16mm 13mm; position: relative; overflow: hidden;
+  break-after: page; display: flex; flex-direction: column; counter-increment: pg; }
+.page:last-child { break-after: auto; }
+.page:not(.cover)::before { content: "ENICarthage · Rapport de projet · Module Cybersécurité"; position: absolute; left: 16mm; top: 7mm; font-size: 7.5pt; color: #94a3b8; letter-spacing: .04em; }
+.page:not(.cover)::after { content: counter(pg); position: absolute; right: 16mm; bottom: 6.5mm; font-size: 8pt; color: #94a3b8; }
+.band { position: absolute; left: 0; right: 0; top: 0; height: 3.2mm; background: linear-gradient(90deg, #6366f1, #06b6d4, #ec4899); }
+.cover .band { height: 5mm; }
+h2.sec { font-size: 18pt; font-weight: 800; display: flex; align-items: baseline; gap: 3mm; margin: 2mm 0 2mm; }
+h2.sec .n { color: var(--c, var(--indigo)); font-size: 22pt; }
+.lead { color: #475569; font-size: 10.2pt; margin-bottom: 4mm; }
+h3 { font-size: 11.5pt; margin: 4mm 0 2mm; color: var(--c, var(--ink)); }
+.grow { flex: 1; display: flex; flex-direction: column; gap: 4mm; min-height: 0; }
+.fig { break-inside: avoid; }
+.fig figcaption { font-size: 8.5pt; color: #64748b; text-align: center; margin-top: 1.5mm; font-style: italic; }
+.cols { display: grid; gap: 4mm; }
+.box { border: 1px solid var(--line); border-radius: 12px; padding: 3.5mm 4.5mm; background: white; }
+.box h4 { font-size: 10.5pt; margin-bottom: 1.5mm; display: flex; gap: 2mm; align-items: center; color: var(--c, var(--ink)); }
+.box ul { margin: 0; padding-left: 12pt; font-size: 9.4pt; }
+.box li { margin: .8pt 0; }
+.box p { font-size: 9.4pt; margin: 0; }
+td, th { font-size: 9pt; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+.stat { border-radius: 12px; padding: 3mm 4mm; background: color-mix(in srgb, var(--c) 9%, white); border: 1px solid color-mix(in srgb, var(--c) 25%, white); }
+.stat b { display: block; font-family: var(--display); font-size: 19pt; font-weight: 800; color: var(--c); line-height: 1.05; }
+.stat span { font-size: 8.6pt; color: #334155; }
+.d { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.tech { display: inline-block; font-family: var(--mono); font-size: 7.5pt; color: #9f1239; background: #fff1f2; border-radius: 5px; padding: 0 3px; margin: 0 2px 1px 0; }
+
+/* Page de garde */
+.cover { padding: 14mm 16mm 14mm; }
+.cover .entete { width: 100%; display: block; margin-top: 4mm; }
+.cover .dept { text-align: center; color: #1e3a8a; font-weight: 700; font-size: 11pt; margin-top: 5mm; letter-spacing: .02em; }
+.cover .hero { margin: 14mm 0 0; border-radius: 18px; padding: 11mm 11mm 10mm; color: white; position: relative; overflow: hidden;
+  background: radial-gradient(90% 120% at 100% 0%, #4c1d95 0%, transparent 60%), radial-gradient(80% 120% at 0% 100%, #0e7490 0%, transparent 60%), #0b1120; }
+.cover .hero .k { font-size: 9pt; letter-spacing: .22em; text-transform: uppercase; color: #a5b4fc; font-weight: 700; }
+.cover .hero h1 { color: white; font-size: 25pt; font-weight: 800; line-height: 1.12; margin: 4mm 0 3mm; letter-spacing: -0.01em; }
+.cover .hero h1 em { font-style: normal; color: #67e8f9; }
+.cover .hero p { color: #cbd5e1; font-size: 10.5pt; margin: 0; max-width: 150mm; }
+.cover .logos { display: flex; gap: 2.6mm; margin-top: 7mm; }
+.cover .logo { width: 11mm; height: 11mm; border-radius: 9px; background: rgba(255,255,255,.95); display: grid; place-items: center; }
+.cover .people { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6mm; margin-top: 12mm; }
+.cover .people .box h4 { font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; color: #6366f1; margin-bottom: 2.5mm; }
+.cover .people ul { list-style: none; padding: 0; margin: 0; font-size: 12pt; font-weight: 650; color: var(--ink); }
+.cover .people li { padding: 1.2mm 0; display: flex; align-items: center; gap: 2.5mm; }
+.cover .people li::before { content: ""; width: 2.2mm; height: 2.2mm; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #ec4899); }
+.cover .people .t { font-size: 12pt; font-weight: 650; color: var(--ink); }
+.cover .people .s { font-size: 9.5pt; color: var(--muted); margin-top: 1mm; }
+.cover .year { margin-top: auto; text-align: center; color: #475569; font-size: 10.5pt; }
+.cover .year b { color: var(--ink); }
+
+/* Sommaire */
+.toc { list-style: none; padding: 0; margin: 0; }
+.toc li { display: flex; align-items: baseline; gap: 2mm; padding: 1.6mm 0; border-bottom: 1px dashed #e2e8f0; font-size: 10.5pt; }
+.toc li .n { width: 7mm; color: var(--c); font-weight: 800; }
+.toc li .p { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================== PAGE DE GARDE ============================== -->
+<section class="page cover">
+  <div class="band"></div>
+  <img class="entete" src="{{ assets }}/enicar-entete.png" alt="ENICarthage">
+  <div class="dept">Département Génie Informatique</div>
+  <div class="hero">
+    <div class="k">Rapport de projet · Module Cybersécurité</div>
+    <h1>Mise en place d'un centre d'opérations de sécurité <em>(SOC)</em></h1>
+    <p>Détection d'intrusions réseau et hôte, centralisation des événements, tableaux de bord et réponse automatisée, dans un laboratoire virtuel isolé et entièrement automatisé.</p>
+    <div class="logos">
+      {% for name in ["vmware", "vagrant", "ansible", "kalilinux", "suricata", "zeek", "wazuh", "splunk", "grafana", "iris", "cowrie", "misp"] %}<div class="logo">{{ icon(name, 22) }}</div>{% endfor %}
+    </div>
+  </div>
+  <div class="people">
+    <div class="box"><h4>Réalisé par</h4><ul>{% for n in team %}<li>{{ n }}</li>{% endfor %}</ul></div>
+    <div class="box"><h4>Enseignant</h4><div class="t">{{ teacher }}</div><div class="s">Module Cybersécurité</div>
+      <h4 style="margin-top:6mm">Filière</h4><div class="t">3ᵉ année Génie Informatique</div></div>
+  </div>
+  <div class="year">Année universitaire <b>{{ year }}</b></div>
+</section>
+
+<!-- ============================== SOMMAIRE ============================== -->
+<section class="page">
+  <div class="band"></div>
+  <h2 class="sec">Sommaire</h2>
+  <ul class="toc" style="margin-top:3mm">
+    {% for n, title, page, color in toc %}<li style="--c:{{ color }}"><span class="n">{{ n }}</span>{{ title }}<span class="p">{{ page }}</span></li>{% endfor %}
+  </ul>
+  <h2 class="sec" style="margin-top:9mm">Résumé</h2>
+  <p class="lead" style="font-size:10.5pt; color:#334155">Ce projet met en place un SOC complet dans un laboratoire virtuel : un attaquant (Kali Linux), un serveur cible vulnérable, une sonde réseau (Suricata, Zeek), une détection hôte (Wazuh, auditd), un SIEM (Splunk) et des tableaux de bord (Grafana). Les attaques du cahier des charges sont rejouées automatiquement, dans un laboratoire dont l'isolement est prouvé avant chaque test, et leur détection est mesurée (délai, couverture MITRE ATT&amp;CK). Trois extensions complètent le socle : réponse automatisée (DFIR-IRIS), purple team et intégration continue, leurre et renseignement sur la menace (Cowrie, MISP). L'ensemble se reconstruit sur n'importe quel PC par Vagrant et Ansible.</p>
+  <div class="stats">
+    <div class="stat" style="--c:#6366f1"><b>10</b><span>machines virtuelles, 3 réseaux isolés</span></div>
+    <div class="stat" style="--c:#f43f5e"><b>14</b><span>scénarios d'attaque + 1 scénario bénin</span></div>
+    <div class="stat" style="--c:#06b6d4"><b>39</b><span>règles de détection écrites pour le projet</span></div>
+    <div class="stat" style="--c:#f59e0b"><b>24</b><span>recherches Splunk (alertes, corrélations, rapports)</span></div>
+    <div class="stat" style="--c:#10b981"><b>43</b><span>correspondances MITRE ATT&amp;CK</span></div>
+    <div class="stat" style="--c:#8b5cf6"><b>200+</b><span>tests automatisés, 4 jobs d'intégration continue</span></div>
+  </div>
+</section>
+
+<!-- ============================== 1. INTRODUCTION ============================== -->
+<section class="page" style="--c:#6366f1">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">1</span>Introduction et objectifs</h2>
+  <p class="lead">Le cahier des charges demande un SOC capable de détecter des intrusions réseau et hôte, de centraliser les événements et de les présenter dans des tableaux de bord, à partir d'attaques réalisées dans un environnement contrôlé. Nous avons visé quatre objectifs :</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.pillars }}<figcaption>Figure 1 — Les quatre missions du laboratoire</figcaption></figure>
+    <h3>Découpage en lots</h3>
+    <table>
+      <tr><th style="width:12mm">Lot</th><th>Contenu</th><th>Outils</th></tr>
+      {% for lot in lots %}<tr><td><span class="chip solid" style="--c:{{ lot.color }}">{{ lot.n }}</span></td><td><b>{{ lot.title }}</b>{% if lot.ext %} <span class="chip" style="--c:{{ lot.color }}">extension</span>{% endif %}</td><td>{{ lot.tools }}</td></tr>{% endfor %}
+    </table>
+    <div class="box" style="--c:#6366f1"><h4>{{ icon("check", 15, "#6366f1") }} Démarche</h4>
+      <p>Tout est décrit en code : un fichier unique (<code>config/lab.yml</code>) définit les machines, les réseaux et les flux autorisés ; Vagrant et Ansible construisent le laboratoire ; des vérifications automatiques et une intégration continue contrôlent chaque élément.</p></div>
+  </div>
+</section>
+
+<!-- ============================== 2. ARCHITECTURE ============================== -->
+<section class="page" style="--c:#3b82f6">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">2</span>Architecture</h2>
+  <p class="lead">Trois réseaux séparent les rôles : le réseau surveillé (attaques, sans accès à l'hôte), le réseau SOC (journaux et interfaces web) et le réseau d'administration (Ansible). Le NAT ne sert qu'à l'installation et il est coupé avant toute attaque.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.architecture }}<figcaption>Figure 2 — Machines virtuelles et réseaux du laboratoire</figcaption></figure>
+    <table>
+      <tr><th>Machine</th><th>Rôle</th><th>Lot</th></tr>
+      <tr><td><b>Kali</b></td><td>Attaquant : nmap, Hydra, Nikto, sqlmap, hping3</td><td>1 · 6</td></tr>
+      <tr><td><b>Cible</b></td><td>Serveur vulnérable : SSH, application web DVWA ; agent Wazuh, auditd, pare-feu</td><td>1 · 3</td></tr>
+      <tr><td><b>Sonde</b></td><td>Suricata et Zeek sur une copie du trafic (mode promiscuité, sans adresse IP)</td><td>2</td></tr>
+      <tr><td><b>Wazuh</b></td><td>Manager : reçoit les événements des agents, applique les règles</td><td>3</td></tr>
+      <tr><td><b>Splunk · Grafana</b></td><td>SIEM (8 index, corrélations) · tableaux de bord par l'API Splunk</td><td>4 · 5</td></tr>
+      <tr><td><b>Contrôleur</b></td><td>Ansible, horloge de référence, autorité de certification (TLS partout)</td><td>1</td></tr>
+      <tr><td><b>Leurre · IRIS · MISP</b></td><td>Extensions : leurre Cowrie, gestion des incidents, renseignement</td><td>7 · 9</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============================== 3. AUTOMATISATION ============================== -->
+<section class="page" style="--c:#6366f1">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">3</span>Automatisation et déploiement</h2>
+  <p class="lead">Une commande crée les machines, une seconde les configure. Le même laboratoire se reconstruit à l'identique sur un autre PC : versions épinglées, images vérifiées par leur empreinte SHA-256, secrets générés sur place.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.automation }}<figcaption>Figure 3 — Chaîne de construction du laboratoire</figcaption></figure>
+    <div class="cols" style="grid-template-columns: 1fr 1fr">
+      <div class="box" style="--c:#6366f1"><h4>{{ icon("terminal", 15, "#6366f1") }} Commandes principales</h4><ul>
+        <li><code>lab up</code> : crée les 10 VMs</li><li><code>lab provision</code> : configure tout (25 rôles Ansible)</li>
+        <li><code>lab verify</code> : 10 vérifications automatiques</li><li><code>lab attack all</code> : campagne et rapports</li></ul></div>
+      <div class="box" style="--c:#10b981"><h4>{{ icon("shield", 15, "#10b981") }} Bonnes pratiques appliquées</h4><ul>
+        <li>Pare-feu nftables généré depuis la matrice des flux</li><li>TLS partout, autorité de certification du laboratoire</li>
+        <li>Aucun secret dans Git ; mots de passe uniques par PC</li><li>Second passage sans changement (idempotence)</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 4. COLLECTE ET DÉTECTION ============================== -->
+<section class="page" style="--c:#06b6d4">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">4</span>Collecte et détection</h2>
+  <p class="lead">Chaque capteur produit du JSON. Des forwarders Splunk l'acheminent en TLS mutuel ; une application de normalisation (TA-soc-lab) donne les mêmes noms de champs à toutes les sources (src, dest, signature…).</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.data_flow }}<figcaption>Figure 4 — Des capteurs aux tableaux de bord</figcaption></figure>
+    <table>
+      <tr><th>Capteur</th><th>Ce qu'il voit</th><th>Règles écrites pour le projet</th></tr>
+      <tr><td><b>Suricata</b></td><td>Signatures réseau (ET Open)</td><td>12 règles : scan, brute force SSH, outils d'attaque web, SYN flood, reverse shell…</td></tr>
+      <tr><td><b>Zeek</b></td><td>Métadonnées : connexions, HTTP, SSH, DNS</td><td>5 scripts : scan de ports, brute force SSH, attaques web, renseignement MISP</td></tr>
+      <tr><td><b>Wazuh + auditd</b></td><td>Journaux, intégrité des fichiers, appels système</td><td>17 règles : compte compromis, web shell, setuid, /etc/shadow, effacement de journaux…</td></tr>
+      <tr><td><b>Sigma</b></td><td>Règles génériques indépendantes du SIEM</td><td>5 règles converties en recherches Splunk</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============================== 5. CORRÉLATION ET TABLEAUX DE BORD ============================== -->
+<section class="page" style="--c:#f59e0b">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">5</span>Corrélation et tableaux de bord</h2>
+  <p class="lead">Splunk exécute 24 recherches planifiées. Les corrélations relient le réseau et l'hôte : un scan suivi d'un brute force depuis la même source, ou une même adresse qui cumule plusieurs tactiques ATT&amp;CK.</p>
+  <div class="grow">
+    <div class="cols" style="grid-template-columns: repeat(4, 1fr)">
+      <div class="stat" style="--c:#f43f5e"><b>11</b><span>alertes (SOC-ALR)</span></div>
+      <div class="stat" style="--c:#8b5cf6"><b>2</b><span>corrélations (SOC-COR)</span></div>
+      <div class="stat" style="--c:#f97316"><b>1</b><span>score de risque par source</span></div>
+      <div class="stat" style="--c:#6366f1"><b>10</b><span>rapports (SOC-RPT)</span></div>
+    </div>
+    <table>
+      <tr><th>Tableau de bord Grafana</th><th>Contenu</th></tr>
+      <tr><td>{{ icon("grafana", 14) }} <b>Vue d'ensemble</b></td><td>Synthèse des alertes et des détections de toutes les sources</td></tr>
+      <tr><td>{{ icon("suricata", 14) }} <b>Détection réseau (NIDS)</b></td><td>Alertes Suricata et notices Zeek</td></tr>
+      <tr><td>{{ icon("wazuh", 14) }} <b>Détection hôte (HIDS)</b></td><td>Règles Wazuh, intégrité des fichiers, événements auditd</td></tr>
+      <tr><td>{{ icon("gauge", 14, "#8b5cf6") }} <b>Réponse (MTTD / MTTR)</b></td><td>Délais de détection et de réponse mesurés, blocages</td></tr>
+      <tr><td>{{ icon("attack", 14) }} <b>Couverture ATT&amp;CK</b></td><td>Détections attendues réussies ou manquées, par technique</td></tr>
+      <tr><td>{{ icon("cowrie", 14) }} <b>Déception et renseignement</b></td><td>Interactions avec le leurre, identifiants essayés, indicateurs MISP</td></tr>
+    </table>
+    <div class="box" style="--c:#f59e0b"><h4>{{ icon("list", 15, "#f59e0b") }} Exemple de corrélation (SOC-COR-01)</h4>
+      <p>Une même adresse source déclenche d'abord une détection de scan (Suricata ou Zeek), puis une détection de brute force (réseau ou Wazuh) dans la fenêtre de temps : une seule alerte de gravité élevée, qui déclenche la réponse automatisée.</p></div>
+  </div>
+</section>
+
+<!-- ============================== 6. SÉCURITÉ DES TESTS ============================== -->
+<section class="page" style="--c:#f43f5e">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">6</span>Réalisation des attaques en sécurité</h2>
+  <p class="lead">Conformément au cahier des charges, aucune attaque n'est lancée hors d'un environnement isolé. La commande <code>lab attack</code> enchaîne toujours les mêmes étapes et refuse d'attaquer si l'isolement n'est pas prouvé.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.attack_chain }}<figcaption>Figure 5 — Enchaînement de sécurité d'une campagne d'attaque</figcaption></figure>
+    <div class="cols" style="grid-template-columns: 1fr 1fr">
+      <div class="box" style="--c:#10b981"><h4>{{ icon("check", 15, "#10b981") }} Isolement prouvé</h4><ul>
+        <li>NAT coupé sur chaque VM réellement démarrée</li><li>Sorties de Kali limitées au réseau surveillé</li>
+        <li>Preuve JSON horodatée, refusée au moindre doute</li><li>Revérifiée avant chaque scénario</li></ul></div>
+      <div class="box" style="--c:#f43f5e"><h4>{{ icon("target", 15, "#f43f5e") }} Scénarios bornés</h4><ul>
+        <li>Cibles limitées aux 3 VMs du réseau surveillé</li><li>Inondation plafonnée (1000 paquets au plus)</li>
+        <li>Instantané de toutes les VMs avant l'attaque</li><li>Résultats toujours archivés, même si la campagne s'arrête</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 7. SCÉNARIOS ============================== -->
+<section class="page" style="--c:#06b6d4">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">7</span>Scénarios d'attaque et couverture</h2>
+  <p class="lead">Les scénarios S1 à S5 sont ceux du cahier des charges ; X1 à X9 étendent la couverture (persistance, élévation de privilèges, leurre). Pour chacun, le lanceur mesure le délai de détection de chaque outil attendu.</p>
+  <div class="grow">
+    <table>
+      <tr><th>Id</th><th>Scénario</th><th>ATT&amp;CK</th>{% for s in sources %}<th style="text-align:center">{{ icon(s.icon, 13) }}<br><span style="font-size:7pt">{{ s.label }}</span></th>{% endfor %}</tr>
+      {% for sc in scenarios %}<tr {% if sc.id == "X1" %}style="border-top:2px solid #cbd5e1"{% endif %}><td><code>{{ sc.id }}</code></td><td>{{ sc.name }}</td>
+        <td>{% for t in sc.techniques %}<span class="tech">{{ t }}</span>{% endfor %}</td>
+        {% for s in sources %}<td style="text-align:center">{% if s.key in sc.sources %}<span class="d" style="--c:{{ s.color }}"></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </table>
+    <div class="box" style="--c:#06b6d4"><h4>{{ icon("gauge", 15, "#06b6d4") }} Mesures produites par chaque campagne</h4>
+      <p><b>Délai de détection</b> (premier événement − début de l'attaque), <b>latence d'ingestion</b> dans Splunk, <b>faux positifs</b> relevés pendant le scénario bénin joué en premier. Résultats : registre des tests (Markdown, CSV) et couche ATT&amp;CK Navigator.</p></div>
+  </div>
+</section>
+
+<!-- ============================== 8. RÉPONSE ============================== -->
+<section class="page" style="--c:#8b5cf6">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">8</span>Réponse automatisée <span class="chip" style="--c:#8b5cf6; font-size:8pt">extension</span></h2>
+  <p class="lead">Un service développé pour le projet, soc-responder, reçoit les alertes Splunk, ouvre un cas dans DFIR-IRIS et fait bloquer l'attaquant par Wazuh, avec des garde-fous stricts.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.response }}<figcaption>Figure 6 — De l'alerte au blocage</figcaption></figure>
+    <div class="cols" style="grid-template-columns: 1fr 1fr">
+      <div class="box" style="--c:#8b5cf6"><h4>{{ icon("shield", 15, "#8b5cf6") }} Garde-fous</h4><ul>
+        <li>Jamais de blocage des réseaux SOC et administration</li><li>Machines défendues jamais bloquées automatiquement</li>
+        <li>Blocage limité à la machine attaquée, 300 s</li><li>Mode « dry-run » : tout sauf le blocage</li></ul></div>
+      <div class="box" style="--c:#f59e0b"><h4>{{ icon("chart", 15, "#f59e0b") }} Traçabilité</h4><ul>
+        <li>Chaque décision est auditée dans Splunk (index soar)</li><li>MTTR calculé automatiquement</li>
+        <li>Jeton du webhook en en-tête, TLS vérifié</li><li>Tests automatisés du service (28 tests)</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 9. DÉCEPTION ET CTI ============================== -->
+<section class="page" style="--c:#ec4899">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">9</span>Déception et renseignement <span class="chip" style="--c:#ec4899; font-size:8pt">extension</span></h2>
+  <p class="lead">Un leurre (backup01) et des jetons pièges produisent des alertes quasi sans faux positifs : personne n'a de raison légitime d'y toucher. MISP centralise les indicateurs connus et les diffuse automatiquement vers les capteurs.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.deception }}<figcaption>Figure 7 — Leurre, jetons pièges et diffusion des indicateurs</figcaption></figure>
+  </div>
+</section>
+
+<!-- ============================== 10. QUALITÉ ============================== -->
+<section class="page" style="--c:#a855f7">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">10</span>Purple team et qualité <span class="chip" style="--c:#a855f7; font-size:8pt">extension</span></h2>
+  <p class="lead">La détection n'est pas supposée, elle est mesurée : le lanceur purple team rejoue les attaques et interroge Splunk. Chaque modification du projet est contrôlée par une intégration continue qui rejoue les règles sur des captures réseau et des journaux.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.purple }}<figcaption>Figure 8 — Boucle purple team et intégration continue</figcaption></figure>
+    <div class="box" style="--c:#a855f7"><h4>{{ icon("check", 15, "#a855f7") }} Revue de sécurité</h4>
+      <p>Avant les essais, le code a été relu par plusieurs revues indépendantes (isolement, secrets, pare-feu, réponse automatisée, premier démarrage, cohérence des détections). Chaque défaut a été corrigé avec un test qui le reproduit.</p></div>
+  </div>
+</section>
+
+<!-- ============================== CONCLUSION ============================== -->
+<section class="page" style="--c:#10b981">
+  <div class="band"></div>
+  <h2 class="sec">Conclusion et perspectives</h2>
+  <p class="lead" style="color:#334155">Le laboratoire couvre l'ensemble du cahier des charges : détection réseau et hôte, centralisation dans un SIEM, tableaux de bord et tests d'attaque dans un environnement isolé. Il va au-delà avec une réponse automatisée encadrée, un leurre, un partage d'indicateurs et une mesure continue de la détection. Sa principale force est la reproductibilité : il se reconstruit en quelques commandes et chaque élément est vérifié automatiquement.</p>
+  <div class="cols" style="grid-template-columns: 1fr 1fr">
+    <div class="box" style="--c:#10b981"><h4>{{ icon("check", 15, "#10b981") }} Apports</h4><ul>
+      <li>Mise en pratique d'un SOC de bout en bout</li><li>Détection mesurée, pas seulement configurée</li>
+      <li>Sécurité des tests prouvée par le code</li><li>Infrastructure décrite en code et versionnée</li></ul></div>
+    <div class="box" style="--c:#6366f1"><h4>{{ icon("flame", 15, "#6366f1") }} Perspectives</h4><ul>
+      <li>Ajouter une cible Windows (Sysmon)</li><li>Enrichir les playbooks de réponse</li>
+      <li>Intégrer les règles Sigma directement dans Splunk</li><li>Répartir le laboratoire sur plusieurs postes</li></ul></div>
+  </div>
+  <h3 style="margin-top:8mm">Références</h3>
+  <table>
+    {% for name, url in references %}<tr><td style="width:45mm"><b>{{ name }}</b></td><td><a href="{{ url }}">{{ url }}</a></td></tr>{% endfor %}
+  </table>
+</section>
+
+</body>
+</html>

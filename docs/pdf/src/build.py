@@ -186,6 +186,39 @@ GLOSSARY = [
 ]
 
 
+TEAM = ["Nour Bribech", "Arij Chabouh", "Omar Zairi", "Emna Thouabtia"]
+TEACHER = "Dr. Houcemeddine Hermassi"
+YEAR = "2026 – 2027"
+
+TOC = [
+    ("1", "Introduction et objectifs", 3, "#6366f1"),
+    ("2", "Architecture", 4, "#3b82f6"),
+    ("3", "Automatisation et déploiement", 5, "#6366f1"),
+    ("4", "Collecte et détection", 6, "#06b6d4"),
+    ("5", "Corrélation et tableaux de bord", 7, "#f59e0b"),
+    ("6", "Réalisation des attaques en sécurité", 8, "#f43f5e"),
+    ("7", "Scénarios d'attaque et couverture", 9, "#06b6d4"),
+    ("8", "Réponse automatisée", 10, "#8b5cf6"),
+    ("9", "Déception et renseignement", 11, "#ec4899"),
+    ("10", "Purple team et qualité", 12, "#a855f7"),
+    ("", "Conclusion et perspectives", 13, "#10b981"),
+]
+
+REFERENCES = [
+    ("MITRE ATT&CK", "https://attack.mitre.org"),
+    ("Suricata", "https://docs.suricata.io"),
+    ("Zeek", "https://docs.zeek.org"),
+    ("Wazuh", "https://documentation.wazuh.com"),
+    ("Splunk", "https://docs.splunk.com"),
+    ("Grafana", "https://grafana.com/docs"),
+    ("DFIR-IRIS", "https://docs.dfir-iris.org"),
+    ("MISP", "https://www.misp-project.org"),
+    ("Cowrie", "https://docs.cowrie.org"),
+    ("Sigma", "https://sigmahq.io"),
+    ("Vagrant · Ansible", "https://developer.hashicorp.com/vagrant · https://docs.ansible.com"),
+]
+
+
 def load_scenarios() -> list[dict]:
     rows = []
     for path in sorted((REPO / "purple" / "scenarios").glob("*.yml")):
@@ -220,6 +253,12 @@ def context() -> dict:
         ],
         "questions": QUESTIONS,
         "glossary": GLOSSARY,
+        "team": TEAM,
+        "teacher": TEACHER,
+        "year": YEAR,
+        "toc": TOC,
+        "references": REFERENCES,
+        "assets": (HERE / "assets").as_uri(),
     }
 
 
@@ -258,6 +297,7 @@ def main(argv: list[str]) -> int:
     outputs = {
         "guide": OUT / "Guide-installation-et-demonstration.pdf",
         "dossier": OUT / "Dossier-presentation-projet.pdf",
+        "rapport": OUT / "Rapport-projet-SOC-ENICarthage.pdf",
     }
     for name, pdf in outputs.items():
         html = render(name, ctx)
