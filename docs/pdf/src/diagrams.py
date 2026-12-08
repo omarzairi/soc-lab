@@ -609,6 +609,109 @@ def overview_pillars() -> str:
     return c.render()
 
 
+def kill_chain() -> str:
+    """Les 14 scénarios rangés par tactique ATT&CK, dans l'ordre d'une intrusion (2 rangées)."""
+    c = Canvas(1040, 640)
+    tactics = [
+        ("Reconnaissance", ROSE, [("S1", "T1046"), ("S3", "T1595")]),
+        ("Accès initial", ORANGE, [("S3", "T1190")]),
+        ("Identifiants", AMBER, [("S2", "T1110.001"), ("X7", "T1110.003"), ("X8", "T1552.001")]),
+        ("Persistance", EMERALD, [("S4", "T1136.001"), ("X1", "T1098.004")]),
+        ("Exécution", TEAL, [("X2", "T1059.004"), ("X3", "T1105")]),
+        ("Privilèges", CYAN, [("X4", "T1548.001"), ("X5", "T1003.008")]),
+        ("Évasion", BLUE, [("X6", "T1070.002")]),
+        ("Mouvement latéral", VIOLET, [("X9", "T1021.004")]),
+        ("Impact", PINK, [("S5", "T1498.001")]),
+    ]
+    w = 1040 / 5
+    for row, items_row in enumerate((tactics[:5], tactics[5:])):
+        top = 40 + row * 300
+        c.path([(14, top - 18), (1026 if row == 0 else 4 * w - 14, top - 18)], LINE, width=2)
+        for i, (name, color, items) in enumerate(items_row):
+            x = i * w + 8
+            c.zone(x, top, w - 16, 262, None, color, dashed=False, opacity=0.06, rx=14)
+            c.parts.append(f'<rect x="{x}" y="{top}" width="{w - 16:.1f}" height="42" rx="14" fill="{color}"/>')
+            c.text(x + (w - 16) / 2, top + 27, name, size=15, color="#ffffff", weight=700, anchor="middle")
+            for j, (sid, tech) in enumerate(items):
+                y = top + 56 + j * 68
+                c.parts.append(
+                    f'<rect x="{x + 12:.1f}" y="{y}" width="{w - 40:.1f}" height="58" rx="11" '
+                    f'fill="#ffffff" stroke="#e2e8f0" filter="url(#sh)"/>'
+                )
+                c.text(x + (w - 16) / 2, y + 25, sid, size=19, color=INK, weight=800, anchor="middle")
+                c.pill(x + (w - 16) / 2, y + 32, tech, color, anchor="middle", size=11.5)
+    c.text(4 * w + w / 2, 340 + 130, "→ de la reconnaissance", size=14, color=MUTED, anchor="middle")
+    c.text(4 * w + w / 2, 340 + 152, "à l'impact", size=14, color=MUTED, anchor="middle")
+    return c.render()
+
+
+def correlation() -> str:
+    """Corrélations : une même source vue par plusieurs outils."""
+    c = Canvas(1040, 300)
+    src = [
+        ("Scan détecté", ["Suricata 1000001", "Zeek Port_Scan"], "suricata", CYAN),
+        ("Brute force SSH", ["Suricata 1000007 · Zeek", "Wazuh 100100"], "wazuh", BLUE),
+        ("Activité sur l'hôte", ["Wazuh 1001xx · auditd", "persistance, privilèges"], "target", ROSE),
+    ]
+    sn = [c.node(16, 20 + i * 94, 250, 78, t, s, ico, col, title_size=12.5)
+          for i, (t, s, ico, col) in enumerate(src)]
+    cor = c.node(376, 30, 280, 92, "SOC-COR-01", ["même source : scan PUIS brute force", "dans la fenêtre de temps"],
+                 "bell", AMBER, title_size=13)
+    risk = c.node(376, 168, 280, 112, "Score de risque (SOC-RSK-01)",
+                  ["points par détection et par source", "SOC-COR-02 : ≥ 2 tactiques et",
+                   "≥ 2 techniques distinctes"], "gauge", ORANGE, title_size=12.5)
+    for n in sn[:2]:
+        c.path([n.right, (330, n.cy), (330, cor.cy), cor.left], AMBER)
+    for n in sn:
+        c.path([n.right, (316, n.cy), (316, risk.cy), risk.left], ORANGE, dashed=True)
+    out = [
+        ("soc-responder", ["cas IRIS + blocage"], "fastapi", VIOLET),
+        ("Grafana", ["Vue d'ensemble · risque"], "grafana", None),
+        ("Registre L4", ["détections mesurées"], "file", INDIGO),
+    ]
+    on = [c.node(770, 20 + i * 94, 250, 78, t, s, ico, col or ORANGE, title_size=12.5)
+          for i, (t, s, ico, col) in enumerate(out)]
+    c.path([cor.right, (720, cor.cy), (720, on[0].cy), on[0].left], VIOLET, label="alerte")
+    c.path([risk.right, (720, risk.cy), (720, on[1].cy), on[1].left], ORANGE)
+    c.path([(720, on[1].cy), (720, on[2].cy), on[2].left], ORANGE)
+    return c.render()
+
+
+def target_zoom() -> str:
+    """Zoom sur le serveur cible : services, sources de journaux, HIDS, pare-feu."""
+    c = Canvas(1040, 400)
+    kali = c.node(14, 120, 120, 110, "Kali", ["attaques"], "kalilinux", ROSE, layout="v")
+    c.zone(160, 14, 560, 340, "Serveur cible · 192.168.10.20", ROSE, "target")
+    svc = [("SSH", "port 22", "terminal"), ("Apache + DVWA", "port 80", "apache"),
+           ("MariaDB", "locale", "database")]
+    sv = [c.node(180, 56 + i * 76, 150, 62, t, s, ico, ROSE, title_size=12)
+          for i, (t, s, ico) in enumerate(svc)]
+    logs = [("auth.log", "SSH, sudo, comptes", "file"), ("access.log", "requêtes web", "file"),
+            ("audit.log", "auditd : 10 clés", "shield"), ("FIM", "/etc · /var/www · .ssh", "check")]
+    ln = [c.node(360, 46 + i * 62, 170, 52, t, s, ico, AMBER, title_size=11.5)
+          for i, (t, s, ico) in enumerate(logs)]
+    for a, b in ((sv[0], ln[0]), (sv[1], ln[1])):
+        c.path([a.right, b.left], LINE)
+    agent = c.node(560, 92, 140, 120, "Agent Wazuh", ["4.14.11", "HIDS"], "wazuh", BLUE, layout="v")
+    for n in ln:
+        c.path([n.right, (545, n.cy), (545, agent.cy), agent.left], BLUE)
+    for n in sv:
+        c.path([(kali.x + kali.w, kali.cy), (152, kali.cy), (152, n.cy), n.left], ROSE)
+    c.zone(176, 304, 528, 36, None, INDIGO, dashed=False, opacity=0.10, rx=10)
+    c.parts.append(icon("shield", 188, 312, 20, INDIGO))
+    c.text(214, 327, "Pare-feu nftables (Netfilter) : seuls les flux de la matrice · table lab_block "
+           "(blocage 300 s)", size=11, color=INDIGO, weight=650)
+    mgr = c.node(760, 40, 260, 86, "Manager Wazuh", ["règles du projet 100100–100122", "alertes JSON"],
+                 "wazuh", BLUE, title_size=12.5)
+    spl = c.node(760, 200, 260, 86, "Splunk", ["index hids_wazuh", "via forwarder TLS"], "splunk", AMBER,
+                 title_size=12.5)
+    c.path([agent.right, (735, agent.cy), (735, mgr.cy), mgr.left], BLUE, label="1514 TLS", seg=1)
+    c.path([(mgr.cx, mgr.y + mgr.h), (spl.cx, spl.y)], AMBER)
+    c.path([(mgr.x + 40, mgr.y + mgr.h), (mgr.x + 40, 380), (450, 380), (450, 340)], VIOLET,
+           dashed=True, label="réponse active lab-block", seg=1)
+    return c.render()
+
+
 ALL = {
     "architecture": architecture,
     "data_flow": data_flow,
@@ -618,4 +721,7 @@ ALL = {
     "deception": deception_cti,
     "purple": purple_ci,
     "pillars": overview_pillars,
+    "kill_chain": kill_chain,
+    "correlation": correlation,
+    "target_zoom": target_zoom,
 }

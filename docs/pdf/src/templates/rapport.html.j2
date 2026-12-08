@@ -147,13 +147,13 @@ td, th { font-size: 9pt; }
 <section class="page" style="--c:#6366f1">
   <div class="band"></div>
   <h2 class="sec"><span class="n">3</span>Automatisation et déploiement</h2>
-  <p class="lead">Une commande crée les machines, une seconde les configure. Le même laboratoire se reconstruit à l'identique sur un autre PC : versions épinglées, images vérifiées par leur empreinte SHA-256, secrets générés sur place.</p>
+  <p class="lead">Nous avons décrit toute l'infrastructure en code (« Infrastructure as Code ») : un modèle unique des machines, des réseaux et des flux, à partir duquel Vagrant crée les VMs et Ansible configure chaque service. Le laboratoire est ainsi reproductible à l'identique : versions épinglées, images vérifiées par leur empreinte SHA-256, secrets générés sur place.</p>
   <div class="grow">
     <figure class="fig">{{ diagrams.automation }}<figcaption>Figure 3 — Chaîne de construction du laboratoire</figcaption></figure>
     <div class="cols" style="grid-template-columns: 1fr 1fr">
-      <div class="box" style="--c:#6366f1"><h4>{{ icon("terminal", 15, "#6366f1") }} Commandes principales</h4><ul>
-        <li><code>lab up</code> : crée les 10 VMs</li><li><code>lab provision</code> : configure tout (25 rôles Ansible)</li>
-        <li><code>lab verify</code> : 10 vérifications automatiques</li><li><code>lab attack all</code> : campagne et rapports</li></ul></div>
+      <div class="box" style="--c:#6366f1"><h4>{{ icon("ansible", 15) }} Ce que nous avons développé</h4><ul>
+        <li>Un modèle du laboratoire et son inventaire Ansible dynamique</li><li>25 rôles Ansible, un par composant</li>
+        <li>10 contrôles automatiques de bon fonctionnement</li><li>Un outil d'orchestration multiplateforme (Windows, Linux)</li></ul></div>
       <div class="box" style="--c:#10b981"><h4>{{ icon("shield", 15, "#10b981") }} Bonnes pratiques appliquées</h4><ul>
         <li>Pare-feu nftables généré depuis la matrice des flux</li><li>TLS partout, autorité de certification du laboratoire</li>
         <li>Aucun secret dans Git ; mots de passe uniques par PC</li><li>Second passage sans changement (idempotence)</li></ul></div>
@@ -178,6 +178,24 @@ td, th { font-size: 9pt; }
   </div>
 </section>
 
+<!-- ============================== 4 (suite). SERVEUR CIBLE ============================== -->
+<section class="page" style="--c:#f43f5e">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">4</span>Détection sur le serveur cible</h2>
+  <p class="lead">Le serveur cible regroupe les services attaqués, la détection hôte (agent Wazuh, auditd, surveillance de l'intégrité des fichiers) et un pare-feu Netfilter. L'agent transmet ses événements au manager Wazuh, qui applique nos règles puis alimente Splunk.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.target_zoom }}<figcaption>Figure 5 — Services, journaux, HIDS et pare-feu du serveur cible</figcaption></figure>
+    <div class="cols" style="grid-template-columns: 1fr 1fr">
+      <div class="box" style="--c:#3b82f6"><h4>{{ icon("wazuh", 15) }} Règles Wazuh écrites pour le projet</h4><ul>
+        <li>100100 · 100101 : brute force SSH puis connexion réussie</li><li>100102 · 100106 : création de compte, tâche planifiée</li>
+        <li>100103 : fichier PHP déposé dans le site (web shell)</li><li>100108 · 100109 : /etc/shadow, bit setuid</li></ul></div>
+      <div class="box" style="--c:#f59e0b"><h4>{{ icon("shield", 15, "#f59e0b") }} Clés auditd surveillées</h4><ul>
+        <li>identity, shadow_access, ssh_keys, cron_persist</li><li>setuid, exec_tools, reverse_shell</li>
+        <li>log_tamper, webroot_write, honeytoken</li><li>chaque clé alimente une règle Wazuh dédiée</li></ul></div>
+    </div>
+  </div>
+</section>
+
 <!-- ============================== 5. CORRÉLATION ET TABLEAUX DE BORD ============================== -->
 <section class="page" style="--c:#f59e0b">
   <div class="band"></div>
@@ -199,8 +217,7 @@ td, th { font-size: 9pt; }
       <tr><td>{{ icon("attack", 14) }} <b>Couverture ATT&amp;CK</b></td><td>Détections attendues réussies ou manquées, par technique</td></tr>
       <tr><td>{{ icon("cowrie", 14) }} <b>Déception et renseignement</b></td><td>Interactions avec le leurre, identifiants essayés, indicateurs MISP</td></tr>
     </table>
-    <div class="box" style="--c:#f59e0b"><h4>{{ icon("list", 15, "#f59e0b") }} Exemple de corrélation (SOC-COR-01)</h4>
-      <p>Une même adresse source déclenche d'abord une détection de scan (Suricata ou Zeek), puis une détection de brute force (réseau ou Wazuh) dans la fenêtre de temps : une seule alerte de gravité élevée, qui déclenche la réponse automatisée.</p></div>
+    <figure class="fig">{{ diagrams.correlation }}<figcaption>Figure 6 — Corrélation de plusieurs outils sur une même source</figcaption></figure>
   </div>
 </section>
 
@@ -208,9 +225,9 @@ td, th { font-size: 9pt; }
 <section class="page" style="--c:#f43f5e">
   <div class="band"></div>
   <h2 class="sec"><span class="n">6</span>Réalisation des attaques en sécurité</h2>
-  <p class="lead">Conformément au cahier des charges, aucune attaque n'est lancée hors d'un environnement isolé. La commande <code>lab attack</code> enchaîne toujours les mêmes étapes et refuse d'attaquer si l'isolement n'est pas prouvé.</p>
+  <p class="lead">Conformément au cahier des charges, aucune attaque n'est lancée hors d'un environnement isolé. Le lanceur d'attaques que nous avons développé enchaîne toujours les mêmes étapes et refuse d'attaquer si l'isolement n'est pas prouvé.</p>
   <div class="grow">
-    <figure class="fig">{{ diagrams.attack_chain }}<figcaption>Figure 5 — Enchaînement de sécurité d'une campagne d'attaque</figcaption></figure>
+    <figure class="fig">{{ diagrams.attack_chain }}<figcaption>Figure 7 — Enchaînement de sécurité d'une campagne d'attaque</figcaption></figure>
     <div class="cols" style="grid-template-columns: 1fr 1fr">
       <div class="box" style="--c:#10b981"><h4>{{ icon("check", 15, "#10b981") }} Isolement prouvé</h4><ul>
         <li>NAT coupé sur chaque VM réellement démarrée</li><li>Sorties de Kali limitées au réseau surveillé</li>
@@ -222,11 +239,23 @@ td, th { font-size: 9pt; }
   </div>
 </section>
 
-<!-- ============================== 7. SCÉNARIOS ============================== -->
+<!-- ============================== 7. CHAÎNE D'ATTAQUE ============================== -->
 <section class="page" style="--c:#06b6d4">
   <div class="band"></div>
   <h2 class="sec"><span class="n">7</span>Scénarios d'attaque et couverture</h2>
-  <p class="lead">Les scénarios S1 à S5 sont ceux du cahier des charges ; X1 à X9 étendent la couverture (persistance, élévation de privilèges, leurre). Pour chacun, le lanceur mesure le délai de détection de chaque outil attendu.</p>
+  <p class="lead">Les scénarios S1 à S5 sont ceux du cahier des charges ; X1 à X9 étendent la couverture. Rangés par tactique MITRE ATT&amp;CK, ils couvrent une intrusion complète, de la reconnaissance à l'impact.</p>
+  <div class="grow">
+    <figure class="fig">{{ diagrams.kill_chain }}<figcaption>Figure 8 — Les 14 scénarios par tactique ATT&amp;CK</figcaption></figure>
+    <div class="box" style="--c:#06b6d4"><h4>{{ icon("gauge", 15, "#06b6d4") }} Mesures produites par chaque campagne</h4>
+      <p><b>Délai de détection</b> (premier événement − début de l'attaque), <b>latence d'ingestion</b> dans Splunk, <b>faux positifs</b> relevés pendant le scénario bénin joué en premier. Résultats : registre des tests (Markdown, CSV) et couche ATT&amp;CK Navigator.</p></div>
+  </div>
+</section>
+
+<!-- ============================== 7. SCÉNARIOS ============================== -->
+<section class="page" style="--c:#06b6d4">
+  <div class="band"></div>
+  <h2 class="sec"><span class="n">7</span>Détections attendues par scénario</h2>
+  <p class="lead">Pour chaque scénario, l'outil qui doit le détecter et les techniques ATT&amp;CK jouées. Le lanceur mesure le délai de détection de chacune de ces détections.</p>
   <div class="grow">
     <table>
       <tr><th>Id</th><th>Scénario</th><th>ATT&amp;CK</th>{% for s in sources %}<th style="text-align:center">{{ icon(s.icon, 13) }}<br><span style="font-size:7pt">{{ s.label }}</span></th>{% endfor %}</tr>
@@ -234,8 +263,6 @@ td, th { font-size: 9pt; }
         <td>{% for t in sc.techniques %}<span class="tech">{{ t }}</span>{% endfor %}</td>
         {% for s in sources %}<td style="text-align:center">{% if s.key in sc.sources %}<span class="d" style="--c:{{ s.color }}"></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
     </table>
-    <div class="box" style="--c:#06b6d4"><h4>{{ icon("gauge", 15, "#06b6d4") }} Mesures produites par chaque campagne</h4>
-      <p><b>Délai de détection</b> (premier événement − début de l'attaque), <b>latence d'ingestion</b> dans Splunk, <b>faux positifs</b> relevés pendant le scénario bénin joué en premier. Résultats : registre des tests (Markdown, CSV) et couche ATT&amp;CK Navigator.</p></div>
   </div>
 </section>
 
@@ -245,7 +272,7 @@ td, th { font-size: 9pt; }
   <h2 class="sec"><span class="n">8</span>Réponse automatisée <span class="chip" style="--c:#8b5cf6; font-size:8pt">extension</span></h2>
   <p class="lead">Un service développé pour le projet, soc-responder, reçoit les alertes Splunk, ouvre un cas dans DFIR-IRIS et fait bloquer l'attaquant par Wazuh, avec des garde-fous stricts.</p>
   <div class="grow">
-    <figure class="fig">{{ diagrams.response }}<figcaption>Figure 6 — De l'alerte au blocage</figcaption></figure>
+    <figure class="fig">{{ diagrams.response }}<figcaption>Figure 9 — De l'alerte au blocage</figcaption></figure>
     <div class="cols" style="grid-template-columns: 1fr 1fr">
       <div class="box" style="--c:#8b5cf6"><h4>{{ icon("shield", 15, "#8b5cf6") }} Garde-fous</h4><ul>
         <li>Jamais de blocage des réseaux SOC et administration</li><li>Machines défendues jamais bloquées automatiquement</li>
@@ -263,7 +290,7 @@ td, th { font-size: 9pt; }
   <h2 class="sec"><span class="n">9</span>Déception et renseignement <span class="chip" style="--c:#ec4899; font-size:8pt">extension</span></h2>
   <p class="lead">Un leurre (backup01) et des jetons pièges produisent des alertes quasi sans faux positifs : personne n'a de raison légitime d'y toucher. MISP centralise les indicateurs connus et les diffuse automatiquement vers les capteurs.</p>
   <div class="grow">
-    <figure class="fig">{{ diagrams.deception }}<figcaption>Figure 7 — Leurre, jetons pièges et diffusion des indicateurs</figcaption></figure>
+    <figure class="fig">{{ diagrams.deception }}<figcaption>Figure 10 — Leurre, jetons pièges et diffusion des indicateurs</figcaption></figure>
   </div>
 </section>
 
@@ -273,7 +300,7 @@ td, th { font-size: 9pt; }
   <h2 class="sec"><span class="n">10</span>Purple team et qualité <span class="chip" style="--c:#a855f7; font-size:8pt">extension</span></h2>
   <p class="lead">La détection n'est pas supposée, elle est mesurée : le lanceur purple team rejoue les attaques et interroge Splunk. Chaque modification du projet est contrôlée par une intégration continue qui rejoue les règles sur des captures réseau et des journaux.</p>
   <div class="grow">
-    <figure class="fig">{{ diagrams.purple }}<figcaption>Figure 8 — Boucle purple team et intégration continue</figcaption></figure>
+    <figure class="fig">{{ diagrams.purple }}<figcaption>Figure 11 — Boucle purple team et intégration continue</figcaption></figure>
     <div class="box" style="--c:#a855f7"><h4>{{ icon("check", 15, "#a855f7") }} Revue de sécurité</h4>
       <p>Avant les essais, le code a été relu par plusieurs revues indépendantes (isolement, secrets, pare-feu, réponse automatisée, premier démarrage, cohérence des détections). Chaque défaut a été corrigé avec un test qui le reproduit.</p></div>
   </div>
@@ -283,7 +310,7 @@ td, th { font-size: 9pt; }
 <section class="page" style="--c:#10b981">
   <div class="band"></div>
   <h2 class="sec">Conclusion et perspectives</h2>
-  <p class="lead" style="color:#334155">Le laboratoire couvre l'ensemble du cahier des charges : détection réseau et hôte, centralisation dans un SIEM, tableaux de bord et tests d'attaque dans un environnement isolé. Il va au-delà avec une réponse automatisée encadrée, un leurre, un partage d'indicateurs et une mesure continue de la détection. Sa principale force est la reproductibilité : il se reconstruit en quelques commandes et chaque élément est vérifié automatiquement.</p>
+  <p class="lead" style="color:#334155">Le laboratoire couvre l'ensemble du cahier des charges : détection réseau et hôte, centralisation dans un SIEM, tableaux de bord et tests d'attaque dans un environnement isolé. Il va au-delà avec une réponse automatisée encadrée, un leurre, un partage d'indicateurs et une mesure continue de la détection. Sa principale force est la reproductibilité : décrit entièrement en code, il se reconstruit à l'identique et chaque élément est vérifié automatiquement.</p>
   <div class="cols" style="grid-template-columns: 1fr 1fr">
     <div class="box" style="--c:#10b981"><h4>{{ icon("check", 15, "#10b981") }} Apports</h4><ul>
       <li>Mise en pratique d'un SOC de bout en bout</li><li>Détection mesurée, pas seulement configurée</li>

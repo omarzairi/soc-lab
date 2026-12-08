@@ -194,14 +194,14 @@ TOC = [
     ("1", "Introduction et objectifs", 3, "#6366f1"),
     ("2", "Architecture", 4, "#3b82f6"),
     ("3", "Automatisation et déploiement", 5, "#6366f1"),
-    ("4", "Collecte et détection", 6, "#06b6d4"),
-    ("5", "Corrélation et tableaux de bord", 7, "#f59e0b"),
-    ("6", "Réalisation des attaques en sécurité", 8, "#f43f5e"),
-    ("7", "Scénarios d'attaque et couverture", 9, "#06b6d4"),
-    ("8", "Réponse automatisée", 10, "#8b5cf6"),
-    ("9", "Déception et renseignement", 11, "#ec4899"),
-    ("10", "Purple team et qualité", 12, "#a855f7"),
-    ("", "Conclusion et perspectives", 13, "#10b981"),
+    ("4", "Collecte et détection · serveur cible", 6, "#06b6d4"),
+    ("5", "Corrélation et tableaux de bord", 8, "#f59e0b"),
+    ("6", "Réalisation des attaques en sécurité", 9, "#f43f5e"),
+    ("7", "Scénarios d'attaque et couverture", 10, "#06b6d4"),
+    ("8", "Réponse automatisée", 12, "#8b5cf6"),
+    ("9", "Déception et renseignement", 13, "#ec4899"),
+    ("10", "Purple team et qualité", 14, "#a855f7"),
+    ("", "Conclusion et perspectives", 15, "#10b981"),
 ]
 
 REFERENCES = [
