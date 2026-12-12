@@ -295,6 +295,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--html", action="store_true", help="HTML seulement")
     args = parser.parse_args(argv)
     ctx = context()
+    # Schémas aussi en SVG, pour le README.
+    img = REPO / "docs" / "img"
+    img.mkdir(exist_ok=True)
+    for name, svg in ctx["diagrams"].items():
+        (img / f"{name}.svg").write_bytes(svg.encode("utf-8"))
     outputs = {
         "guide": OUT / "Guide-installation-et-demonstration.pdf",
         "dossier": OUT / "Dossier-presentation-projet.pdf",
